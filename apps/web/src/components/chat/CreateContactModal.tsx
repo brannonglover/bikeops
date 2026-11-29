@@ -9,6 +9,7 @@ import {
   formatPhoneInputUS,
   phoneToInputValue,
 } from "@/lib/phone";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 
 type PossibleDuplicate = {
   id: string;
@@ -77,6 +78,7 @@ export function CreateContactModal({
   onClose: () => void;
   onSaved: (customer: Customer) => void;
 }) {
+  const { confirm, confirmDialog } = useConfirm();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -173,7 +175,15 @@ export function CreateContactModal({
       if (res.status === 409 && payload?.placeholder?.id) {
         // The number belongs to another unnamed contact with jobs or records
         // of its own; nothing was saved, so ask before folding it in.
-        if (!window.confirm(payload.error)) return;
+        if (
+          !(await confirm({
+            title: "Merge contacts?",
+            message: payload.error,
+            confirmLabel: "Merge and save",
+            destructive: false,
+          }))
+        )
+          return;
         res = await save(payload.placeholder.id);
         payload = await res.json();
       }
@@ -200,6 +210,7 @@ export function CreateContactModal({
       onClick={onClose}
       role="presentation"
     >
+      {confirmDialog}
       <div
         className="flex max-h-[92vh] w-full max-w-md flex-col rounded-t-2xl bg-white sm:max-h-[85vh] sm:rounded-2xl"
         onClick={(e) => e.stopPropagation()}

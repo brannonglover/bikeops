@@ -16,6 +16,7 @@ import {
 import { describeSmsConsentSource } from "@/lib/sms-consent";
 import { BikePlaceholderIcon } from "@/components/ui/BikePlaceholderIcon";
 import type L from "leaflet";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 
 interface Bike {
   id: string;
@@ -646,6 +647,7 @@ export function CustomerDetailModal({
   onCustomerSaved,
   onBeginEditCustomer,
 }: CustomerDetailModalProps) {
+  const { confirm, confirmDialog } = useConfirm();
   const [bikes, setBikes] = useState<Bike[]>([]);
   const [bikesLoading, setBikesLoading] = useState(false);
   const [showAddBike, setShowAddBike] = useState(false);
@@ -715,7 +717,16 @@ export function CustomerDetailModal({
         // The new number belongs to an unnamed contact with jobs or records of
         // its own; nothing was saved, so ask before folding it in.
         const err = await res.json();
-        if (!err.placeholder?.id || !window.confirm(err.error)) return;
+        if (
+          !err.placeholder?.id ||
+          !(await confirm({
+            title: "Merge contacts?",
+            message: err.error,
+            confirmLabel: "Merge and save",
+            destructive: false,
+          }))
+        )
+          return;
         res = await save(err.placeholder.id);
       }
       if (res.ok) {
@@ -743,6 +754,7 @@ export function CustomerDetailModal({
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/50"
       onClick={handleBackdropClick}
     >
+      {confirmDialog}
       <div
         className="bg-white rounded-t-lg sm:rounded-lg shadow-xl max-w-lg w-full max-h-[95vh] sm:max-h-[90vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
@@ -983,7 +995,13 @@ export function CustomerDetailModal({
                           <button
                             type="button"
                             onClick={async () => {
-                              if (!confirm("Remove this bike from the profile?"))
+                              if (
+                                !(await confirm({
+                                  title: "Remove bike?",
+                                  message: "Remove this bike from the customer's profile?",
+                                  confirmLabel: "Remove bike",
+                                }))
+                              )
                                 return;
                               const res = await fetch(
                                 `/api/customers/${customer.id}/bikes/${bike.id}`,

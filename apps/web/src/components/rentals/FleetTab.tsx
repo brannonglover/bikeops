@@ -7,6 +7,7 @@ import {
   RENTAL_CATEGORY_LABELS,
   type RentalCategory,
 } from "@/lib/rentals/types";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 
 const emptyForm = {
   make: "",
@@ -19,6 +20,7 @@ const emptyForm = {
 };
 
 export function FleetTab() {
+  const { confirm, confirmDialog } = useConfirm();
   const [bikes, setBikes] = useState<RentalBikeRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -96,7 +98,14 @@ export function FleetTab() {
   };
 
   const remove = async (id: string) => {
-    if (!confirm("Remove this bike from the rental fleet?")) return;
+    if (
+      !(await confirm({
+        title: "Remove rental bike?",
+        message: "Remove this bike from the rental fleet?",
+        confirmLabel: "Remove bike",
+      }))
+    )
+      return;
     const res = await fetch(`/api/rentals/fleet/${id}`, { method: "DELETE" });
     if (!res.ok) {
       const err = await res.json();
@@ -108,6 +117,7 @@ export function FleetTab() {
 
   return (
     <div className="space-y-4">
+      {confirmDialog}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Fleet</h2>

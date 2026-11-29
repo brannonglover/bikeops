@@ -9,6 +9,7 @@ import {
   type RentalCategory,
   toNumber,
 } from "@/lib/rentals/types";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 
 const emptyForm = {
   name: "",
@@ -19,6 +20,7 @@ const emptyForm = {
 };
 
 export function RatesTab() {
+  const { confirm, confirmDialog } = useConfirm();
   const [rates, setRates] = useState<RentalRateRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -96,7 +98,14 @@ export function RatesTab() {
   };
 
   const remove = async (id: string) => {
-    if (!confirm("Delete this rate?")) return;
+    if (
+      !(await confirm({
+        title: "Delete rate?",
+        message: "This rate will no longer be offered on rentals.",
+        confirmLabel: "Delete rate",
+      }))
+    )
+      return;
     const res = await fetch(`/api/rentals/rates/${id}`, { method: "DELETE" });
     if (!res.ok) {
       const err = await res.json();
@@ -108,6 +117,7 @@ export function RatesTab() {
 
   return (
     <div className="space-y-4">
+      {confirmDialog}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Rental Rates</h2>

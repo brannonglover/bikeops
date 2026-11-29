@@ -7,6 +7,7 @@ import { ServiceName } from "@/components/ui/ServiceName";
 import { CatalogPageSkeleton } from "@/components/ui/Skeleton";
 import { CatalogChips } from "@/components/ui/CatalogChips";
 import { matchesCatalogChip } from "@/lib/catalog-chips";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 
 interface Service {
   id: string;
@@ -18,6 +19,7 @@ interface Service {
 }
 
 export default function ServicesPage() {
+  const { confirm, confirmDialog } = useConfirm();
   const [services, setServices] = useState<Service[]>([]);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<string | null>(null);
@@ -320,8 +322,15 @@ export default function ServicesPage() {
       });
   };
 
-  const handleDelete = (id: string, name: string) => {
-    if (!confirm(`Delete service "${name}"?`)) return;
+  const handleDelete = async (id: string, name: string) => {
+    if (
+      !(await confirm({
+        title: "Delete service?",
+        message: `Delete "${name}"? This removes it from your catalog.`,
+        confirmLabel: "Delete service",
+      }))
+    )
+      return;
     const snapshot = services;
     setServices((prev) => prev.filter((s) => s.id !== id));
 
@@ -345,6 +354,7 @@ export default function ServicesPage() {
 
   return (
     <div className="w-full min-w-0">
+      {confirmDialog}
       <h1 className="text-2xl font-bold text-blue-900 mb-2">Services</h1>
       <p className="text-slate-600 mb-6">
         Add and manage services you offer. These can be attached to jobs when creating or editing them.{" "}

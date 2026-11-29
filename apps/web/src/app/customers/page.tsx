@@ -10,6 +10,7 @@ import {
 } from "@/lib/phone";
 import { CustomerDetailModal } from "@/components/customers/CustomerDetailModal";
 import { CatalogPageSkeleton } from "@/components/ui/Skeleton";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 
 interface Customer {
   id: string;
@@ -185,24 +186,43 @@ function CustomersPageContent() {
       });
   };
 
-  const handleDelete = (id: string, displayName: string) => {
-    if (!confirm(`Delete customer "${displayName}"? Jobs linked to this customer will no longer show their details.`))
-      return;
-    const snapshot = customers;
-    setCustomers((prev) => prev.filter((c) => c.id !== id));
+  const [pendingDelete, setPendingDelete] = useState<{
+    id: string;
+    displayName: string;
+  } | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
-    fetch(`/api/customers/${id}`, { method: "DELETE" })
-      .then(async (res) => {
-        if (!res.ok) {
-          setCustomers(snapshot);
-          const err = await res.json();
-          alert(err.error || "Failed to delete");
-        }
-      })
-      .catch(() => {
-        setCustomers(snapshot);
-        alert("Failed to delete customer");
-      });
+  const handleDelete = (id: string, displayName: string) => {
+    setDeleteError(null);
+    setPendingDelete({ id, displayName });
+  };
+
+  const closeDeleteDialog = () => {
+    if (deleting) return;
+    setPendingDelete(null);
+    setDeleteError(null);
+  };
+
+  const confirmDelete = async () => {
+    if (!pendingDelete) return;
+    const { id } = pendingDelete;
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      const res = await fetch(`/api/customers/${id}`, { method: "DELETE" });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        setDeleteError(err.error || "Failed to delete customer");
+        return;
+      }
+      setCustomers((prev) => prev.filter((c) => c.id !== id));
+      setPendingDelete(null);
+    } catch {
+      setDeleteError("Failed to delete customer");
+    } finally {
+      setDeleting(false);
+    }
   };
 
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -955,6 +975,26 @@ function CustomersPageContent() {
           ))
         )}
       </div>
+
+      <ConfirmDialog
+        isOpen={pendingDelete !== null}
+        title="Delete customer?"
+        message={
+          <>
+            Delete{" "}
+            <span className="font-medium text-slate-900">
+              {pendingDelete?.displayName}
+            </span>
+            ? Jobs linked to this customer will no longer show their details.
+          </>
+        }
+        confirmLabel="Delete customer"
+        busyLabel="Deleting…"
+        busy={deleting}
+        error={deleteError}
+        onConfirm={confirmDelete}
+        onCancel={closeDeleteDialog}
+      />
 
       <CustomerDetailModal
         customer={detailCustomer}

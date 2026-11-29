@@ -13,6 +13,7 @@ import {
   effectiveMarkup,
   type PricingMode,
 } from "@/components/products/ProductPricingFields";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 
 const SUPPLIER_OPTIONS = ["Amazon", "Performance Bike", "Other"];
 
@@ -61,6 +62,7 @@ function isLow(p: Product): boolean {
 }
 
 export default function ProductsPage() {
+  const { confirm, confirmDialog } = useConfirm();
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<string | null>(null);
@@ -347,8 +349,15 @@ export default function ProductsPage() {
     }
   };
 
-  const handleDelete = (id: string, name: string) => {
-    if (!confirm(`Delete product "${name}"?`)) return;
+  const handleDelete = async (id: string, name: string) => {
+    if (
+      !(await confirm({
+        title: "Delete product?",
+        message: `Delete "${name}"? This removes it from your catalog.`,
+        confirmLabel: "Delete product",
+      }))
+    )
+      return;
     const snapshot = products;
     setProducts((prev) => prev.filter((p) => p.id !== id));
 
@@ -472,6 +481,7 @@ export default function ProductsPage() {
 
   return (
     <div className="w-full min-w-0">
+      {confirmDialog}
       <h1 className="text-2xl font-bold text-blue-900 mb-2">Product Inventory</h1>
       <p className="text-slate-600 mb-6">
         Track products you purchase for bike installations—parts, accessories,

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { CatalogPageSkeleton } from "@/components/ui/Skeleton";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 
 interface Mechanic {
   id: string;
@@ -50,6 +51,7 @@ function Portrait({
 }
 
 export default function MechanicsPage() {
+  const { confirm, confirmDialog } = useConfirm();
   const [mechanics, setMechanics] = useState<Mechanic[]>([]);
   const [loading, setLoading] = useState(true);
   const [showAddForm, setShowAddForm] = useState(false);
@@ -184,7 +186,14 @@ export default function MechanicsPage() {
   };
 
   const deleteMechanic = async (id: string, name: string) => {
-    if (!confirm(`Remove ${name} from the roster?`)) return;
+    if (
+      !(await confirm({
+        title: "Remove mechanic?",
+        message: `Remove ${name} from the roster?`,
+        confirmLabel: "Remove",
+      }))
+    )
+      return;
     try {
       const res = await fetch(`/api/mechanics/${id}`, { method: "DELETE" });
       if (!res.ok) {
@@ -320,6 +329,7 @@ export default function MechanicsPage() {
 
   return (
     <div className="w-full min-w-0">
+      {confirmDialog}
       <h1 className="text-2xl font-bold text-blue-900 mb-2">Mechanics</h1>
       <p className="text-slate-600 mb-6">
         Keep a roster of bike mechanics for your shop — photo, contact details,

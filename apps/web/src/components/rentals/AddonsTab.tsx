@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { EmptyState, ListSkeleton, type RentalAddonRow } from "@/components/rentals/shared";
 import { Price } from "@/components/ui/Price";
 import { toNumber } from "@/lib/rentals/types";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 
 const emptyForm = {
   name: "",
@@ -14,6 +15,7 @@ const emptyForm = {
 };
 
 export function AddonsTab() {
+  const { confirm, confirmDialog } = useConfirm();
   const [addons, setAddons] = useState<RentalAddonRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -91,7 +93,14 @@ export function AddonsTab() {
   };
 
   const remove = async (id: string) => {
-    if (!confirm("Delete this add-on?")) return;
+    if (
+      !(await confirm({
+        title: "Delete add-on?",
+        message: "This add-on will no longer be offered on rentals.",
+        confirmLabel: "Delete add-on",
+      }))
+    )
+      return;
     const res = await fetch(`/api/rentals/addons/${id}`, { method: "DELETE" });
     if (!res.ok) {
       const err = await res.json();
@@ -103,6 +112,7 @@ export function AddonsTab() {
 
   return (
     <div className="space-y-4">
+      {confirmDialog}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Add-ons</h2>

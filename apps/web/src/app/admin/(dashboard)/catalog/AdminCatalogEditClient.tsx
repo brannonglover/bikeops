@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { BikeImageSearch } from "@/components/bikes/BikeImageSearch";
 import { FormSectionSkeleton } from "@/components/ui/Skeleton";
 import { AdminCatalogVerifyPanel } from "./AdminCatalogVerifyPanel";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 
 type SlotOption = {
   slot: string;
@@ -49,6 +50,7 @@ function emptyRow(slot = "", visibility: ComponentRow["visibility"] = "VISUAL"):
 }
 
 export function AdminCatalogEditClient({ bikeId }: { bikeId: string }) {
+  const { confirm, confirmDialog } = useConfirm();
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [slots, setSlots] = useState<SlotOption[]>([]);
@@ -207,7 +209,14 @@ export function AdminCatalogEditClient({ bikeId }: { bikeId: string }) {
   }
 
   async function removeBike() {
-    if (!window.confirm("Delete this catalog bike and all of its component specs?")) return;
+    if (
+      !(await confirm({
+        title: "Delete catalog bike?",
+        message: "This deletes the bike and all of its component specs.",
+        confirmLabel: "Delete bike",
+      }))
+    )
+      return;
     setSaving(true);
     try {
       const res = await fetch(`/api/platform/catalog/bikes/${bikeId}`, { method: "DELETE" });
@@ -230,6 +239,7 @@ export function AdminCatalogEditClient({ bikeId }: { bikeId: string }) {
 
   return (
     <div className="space-y-6">
+      {confirmDialog}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link href="/admin/catalog" className="text-sm font-medium text-slate-700 hover:underline">
           ← Back to catalog

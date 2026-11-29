@@ -9,6 +9,7 @@ import { formatChatTime } from "@/lib/format-chat-time";
 import { extractUrls } from "@/lib/link-preview-url";
 import { LinkifiedMessageBody } from "./LinkifiedMessageBody";
 import { LinkPreview } from "./LinkPreview";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 
 export const REACTION_EMOJIS = ["\u{1F44D}", "\u{2764}\u{FE0F}", "\u{1F602}", "\u{1F62E}", "\u{1F622}", "\u{1F64F}"];
 
@@ -84,6 +85,7 @@ export function ChatMessageBubble({
   onEditingChange,
   onToggleReaction,
 }: ChatMessageBubbleProps) {
+  const { confirm, confirmDialog } = useConfirm();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(msg.body ?? "");
   const [busy, setBusy] = useState(false);
@@ -138,7 +140,14 @@ export function ChatMessageBubble({
 
   const handleDelete = async () => {
     if (!onDelete) return;
-    if (!confirm("Delete this message? It will be removed for everyone in the chat.")) return;
+    if (
+      !(await confirm({
+        title: "Delete message?",
+        message: "It will be removed for everyone in the chat.",
+        confirmLabel: "Delete message",
+      }))
+    )
+      return;
     setBusy(true);
     try {
       await onDelete(msg.id);
@@ -149,7 +158,14 @@ export function ChatMessageBubble({
 
   const handleRemoveAttachment = async (attachmentId: string) => {
     if (!onRemoveAttachment) return;
-    if (!confirm("Remove this attachment from the message?")) return;
+    if (
+      !(await confirm({
+        title: "Remove attachment?",
+        message: "Remove this attachment from the message?",
+        confirmLabel: "Remove",
+      }))
+    )
+      return;
     setBusy(true);
     try {
       await onRemoveAttachment(msg.id, attachmentId);
@@ -251,6 +267,7 @@ export function ChatMessageBubble({
 
   return (
     <>
+      {confirmDialog}
     <div
       className={`flex w-full min-w-0 flex-col ${align === "end" ? "items-end" : "items-start"}`}
     >

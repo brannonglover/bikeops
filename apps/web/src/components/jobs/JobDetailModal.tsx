@@ -57,6 +57,7 @@ import {
   hasWorkableBikeBesides,
 } from "@/lib/optimistic-job-patch";
 import { ServiceName } from "@/components/ui/ServiceName";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 
 function formatChatPreviewTime(iso: string): string {
   const d = new Date(iso);
@@ -817,6 +818,7 @@ function JobBikeSection({
   job: Job;
   onJobUpdated?: (job: Job) => void;
 }) {
+  const { confirm, confirmDialog } = useConfirm();
   const jobBikes: JobBike[] = job.jobBikes ?? [];
   const hasMultiple = jobBikes.length > 1;
   const bikes = hasMultiple || jobBikes.length === 1
@@ -937,9 +939,16 @@ function JobBikeSection({
     })();
   };
 
-  const handleRemoveBike = (bikeId: string) => {
+  const handleRemoveBike = async (bikeId: string) => {
     if (!onJobUpdated || bikeId === "legacy") return;
-    if (!confirm("Remove this bike from the job?")) return;
+    if (
+      !(await confirm({
+        title: "Remove bike?",
+        message: "Remove this bike from the job?",
+        confirmLabel: "Remove bike",
+      }))
+    )
+      return;
     const remaining = (job.jobBikes ?? []).filter((b) => b.id !== bikeId);
     let bikeMake = "—";
     let bikeModel = "";
@@ -1114,6 +1123,7 @@ function JobBikeSection({
 
   return (
     <div>
+      {confirmDialog}
       <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wide mb-3">
         {hasMultiple ? `Bikes (${bikes.length})` : "Bike"}
       </h3>

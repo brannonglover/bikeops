@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Job } from "@/lib/types";
 import type { SerializedEstimate } from "@/lib/job-estimates";
 import { Price } from "@/components/ui/Price";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 
 type CatalogEntry = { id: string; name: string; price: number };
 
@@ -51,6 +52,7 @@ let draftSeq = 0;
 const nextKey = () => `d${++draftSeq}`;
 
 export function EstimateTab({ job, onJobUpdated }: { job: Job; onJobUpdated?: (job: Job) => void }) {
+  const { confirm, confirmDialog } = useConfirm();
   const [estimates, setEstimates] = useState<SerializedEstimate[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ tone: "ok" | "warn" | "error"; text: string } | null>(null);
@@ -96,7 +98,14 @@ export function EstimateTab({ job, onJobUpdated }: { job: Job; onJobUpdated?: (j
   }
 
   async function withdraw(estimate: SerializedEstimate) {
-    if (!window.confirm("Withdraw this estimate? The customer will no longer be able to approve it.")) return;
+    if (
+      !(await confirm({
+        title: "Withdraw estimate?",
+        message: "The customer will no longer be able to approve it.",
+        confirmLabel: "Withdraw",
+      }))
+    )
+      return;
     setBusy(true);
     try {
       const res = await fetch(`/api/jobs/${job.id}/estimates/${estimate.id}/cancel`, { method: "POST" });
@@ -199,6 +208,7 @@ export function EstimateTab({ job, onJobUpdated }: { job: Job; onJobUpdated?: (j
 
   return (
     <div className="space-y-6">
+      {confirmDialog}
       {notice && (
         <div
           role="status"
