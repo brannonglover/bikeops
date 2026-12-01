@@ -72,6 +72,7 @@ model Shop {
   rentalReservations          RentalReservation[]
   rentalActivities            RentalActivity[]
   emailBroadcasts             EmailBroadcast[]
+  taxSetAsideDeposits         TaxSetAsideDeposit[]
   /// Resend Marketing segment for consented email-update customers (Broadcasts).
   resendEmailUpdatesSegmentId String?
 }
@@ -1129,6 +1130,12 @@ model AppSettings {
   taxProducts              Boolean   @default(true)
   /// Markup added to a product's cost to get its price; 30 means cost + 30%.
   productMarkupPercent     Decimal   @default(0) @db.Decimal(6, 2)
+  /// Share of each payment's estimated profit to set aside for quarterly
+  /// estimated income taxes; 25 means 25%. Null: the set-aside card is off and
+  /// hidden. There is no UI to turn it on: it is switched on per shop in data.
+  incomeTaxSetAsidePercent  Decimal?  @db.Decimal(5, 2)
+  /// Only payments at or after this instant count toward the set-aside.
+  incomeTaxSetAsideStartsAt DateTime?
   createdAt                DateTime  @default(now())
   updatedAt                DateTime  @updatedAt
 
@@ -1244,6 +1251,20 @@ model ImportedRevenue {
   @@index([occurredAt])
   @@index([source])
   @@index([shopId])
+}
+
+/// Money the owner has moved into their tax savings, recorded so the
+/// set-aside card can say how much is still to move.
+model TaxSetAsideDeposit {
+  id          String   @id @default(cuid())
+  shopId      String
+  shop        Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  amount      Decimal  @db.Decimal(10, 2)
+  depositedOn DateTime @db.Date
+  note        String?
+  createdAt   DateTime @default(now())
+
+  @@index([shopId, depositedOn])
 }
 
 /// Production release notes (draft → admin approve → public changelog).

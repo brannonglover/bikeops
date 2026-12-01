@@ -134,33 +134,33 @@ export function computeJobTotal(input: JobTotalsInput): number {
   return computeJobTotals(input).total;
 }
 
+/**
+ * What one payment counts toward the job's bill: the amount less any card
+ * surcharge, negative for a refund, 0 for a payment that did not succeed.
+ */
+export function paymentAmountTowardJob(payment: PaymentRecord): number {
+  const status = String(payment.status ?? "").toLowerCase();
+  if (status !== "succeeded") return 0;
+
+  const amount = Number.parseFloat(String(payment.amount));
+  if (!Number.isFinite(amount)) return 0;
+
+  const method = String(payment.paymentMethod ?? "").toLowerCase();
+  if (method === "refund") return amount;
+
+  if (!payment.stripePaymentIntentId) return amount;
+  const mode =
+    method === "terminal" || method === "card_present" ? "terminal" : "online";
+  return computeTotalFromChargedAmount(amount, mode);
+}
+
 export function computeTotalPaid(
   payments: PaymentRecord[] | null | undefined
 ): number {
-  const totalPaid = (payments ?? []).reduce((sum, payment) => {
-    const status = String(payment.status ?? "").toLowerCase();
-    if (status !== "succeeded") return sum;
-
-    const amount = Number.parseFloat(String(payment.amount));
-    if (!Number.isFinite(amount)) return sum;
-
-    const method = String(payment.paymentMethod ?? "").toLowerCase();
-
-    if (method === "refund") {
-      return sum + amount;
-    }
-
-    const isStripe = Boolean(payment.stripePaymentIntentId);
-    const mode =
-      method === "terminal" || method === "card_present" ? "terminal" : "online";
-
-    const amountTowardJobTotal = isStripe
-      ? computeTotalFromChargedAmount(amount, mode)
-      : amount;
-
-    return sum + amountTowardJobTotal;
-  }, 0);
-
+  const totalPaid = (payments ?? []).reduce(
+    (sum, payment) => sum + paymentAmountTowardJob(payment),
+    0
+  );
   return roundCurrency(Math.max(0, totalPaid));
 }
 

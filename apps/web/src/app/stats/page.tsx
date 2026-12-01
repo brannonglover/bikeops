@@ -12,6 +12,7 @@ import {
   type StatsSectionId,
 } from "@/components/stats/SortableStatsLayout";
 import { StatsPageSkeleton } from "@/components/ui/Skeleton";
+import { prefetchTaxSetAside, TaxSetAsideCard } from "@/components/stats/TaxSetAsideCard";
 
 interface PeriodTotals {
   day: number;
@@ -189,6 +190,7 @@ export default function StatsPage() {
   }, []);
 
   useEffect(() => {
+    prefetchTaxSetAside();
     reloadStats().finally(() => setLoading(false));
   }, [reloadStats]);
 
@@ -482,6 +484,7 @@ export default function StatsPage() {
         finished. Imported history (e.g. Square) is included in revenue by transaction date.
       </p>
 
+      <TaxSetAsideCard />
       <SortableStatsLayout sections={sections} />
     </div>
   );
