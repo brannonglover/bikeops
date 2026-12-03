@@ -22,6 +22,7 @@ import {
   getStaffWaitlistOpenUrl,
 } from "./env";
 import { phoneTelHref } from "./phone";
+import { groupEstimateItemsByBike, type EstimateBikeRef } from "./estimate-bike-groups";
 import { computeJobTotals, type JobPricing, type JobTotals } from "./job-payments";
 
 type ResendSendOptions = Parameters<Resend["emails"]["send"]>[0];
@@ -2990,10 +2991,32 @@ export interface EstimateEmailItem {
   name: string;
   quantity: number;
   unitPrice: number;
+  jobBikeId?: string | null;
   decision?: "PENDING" | "APPROVED" | "DECLINED";
 }
 
-function buildEstimateItemRows(items: EstimateEmailItem[], showDecision: boolean): string {
+/** Item rows, broken out under a heading and subtotal per bike when the job has more than one. */
+function buildEstimateItemRows(items: EstimateEmailItem[], showDecision: boolean, bikes: EstimateBikeRef[] = []): string {
+  const colspan = showDecision ? 2 : 1;
+  return groupEstimateItemsByBike(
+    items.map((item) => ({ ...item, jobBikeId: item.jobBikeId ?? null })),
+    bikes,
+    (item) => item.unitPrice * (item.quantity || 1)
+  )
+    .map((group) => {
+      const heading = group.name
+        ? `
+      <tr>
+        <td colspan="${colspan}" class="email-table-label" style="padding:12px 18px;background-color:#f1f5f9;border-bottom:1px solid #e2e8f0;font-size:14px;font-weight:700;color:#334155">${escapeHtml(group.name)}</td>
+        <td class="email-table-label" style="padding:12px 18px;background-color:#f1f5f9;border-bottom:1px solid #e2e8f0;font-size:14px;font-weight:700;color:#334155;text-align:right">${formatPrice(group.subtotal)}</td>
+      </tr>`
+        : "";
+      return heading + buildEstimateItemRowsFlat(group.items, showDecision);
+    })
+    .join("");
+}
+
+function buildEstimateItemRowsFlat(items: EstimateEmailItem[], showDecision: boolean): string {
   return items
     .map((item, i) => {
       const lineTotal = item.unitPrice * (item.quantity || 1);
@@ -3023,6 +3046,8 @@ export async function sendEstimateEmail(details: {
   bikeName: string;
   message: string | null;
   items: EstimateEmailItem[];
+  /** The job's bikes in order; with two or more, items are broken out per bike. */
+  bikes?: EstimateBikeRef[];
   total: number;
   reviewUrl: string;
 }): Promise<{ ok: boolean; error?: string }> {
@@ -3050,7 +3075,7 @@ export async function sendEstimateEmail(details: {
 <p class="email-body-cell" style="margin:0 0 24px;font-size:16px;color:#475569">${escapeHtml(shopName)} has an estimate for your ${escapeHtml(details.bikeName)}. Approve or decline each item, and we'll get back to work. Nothing is added to your bill until you approve it.</p>
 ${note}
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" class="email-table" style="margin-bottom:24px;border:1px solid #e2e8f0;border-radius:8px;overflow:hidden">
-  <tbody>${buildEstimateItemRows(details.items, false)}</tbody>
+  <tbody>${buildEstimateItemRows(details.items, false, details.bikes)}</tbody>
 </table>
 <div class="email-summary-box" style="padding:16px;background-color:#f1f5f9;border-radius:8px;border:1px solid #e2e8f0">
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
@@ -3102,6 +3127,7 @@ export async function sendEstimateResponseNotification(details: {
   customerName: string;
   bikeName: string;
   items: EstimateEmailItem[];
+  bikes?: EstimateBikeRef[];
   approvedTotal: number;
   customerComment: string | null;
 }): Promise<{ ok: boolean; error?: string }> {
@@ -3130,7 +3156,7 @@ export async function sendEstimateResponseNotification(details: {
 <p class="email-body-cell" style="margin:0 0 24px;font-size:16px;color:#475569">${escapeHtml(summary)}</p>
 ${comment}
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" class="email-table" style="margin-bottom:24px;border:1px solid #e2e8f0;border-radius:8px;overflow:hidden">
-  <tbody>${buildEstimateItemRows(details.items, true)}</tbody>
+  <tbody>${buildEstimateItemRows(details.items, true, details.bikes)}</tbody>
 </table>
 ${staffJobUrl ? buildCustomerEmailCtaButton(staffJobUrl, "View job") : ""}
 `.trim();

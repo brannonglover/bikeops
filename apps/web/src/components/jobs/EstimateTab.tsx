@@ -5,6 +5,12 @@ import type { Job } from "@/lib/types";
 import type { SerializedEstimate } from "@/lib/job-estimates";
 import { Price } from "@/components/ui/Price";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
+import {
+  estimateBikeName,
+  groupEstimateItemsByBike,
+  WHOLE_JOB_LABEL,
+  type EstimateBikeRef,
+} from "@/lib/estimate-bike-groups";
 
 type CatalogEntry = { id: string; name: string; price: number };
 
@@ -41,11 +47,22 @@ function deliveryLabel(e: SerializedEstimate): string {
   return channels.length ? `by ${channels.join(", ")}` : "";
 }
 
-function bikeName(job: Job, jobBikeId: string | null): string | null {
-  if (!jobBikeId || (job.jobBikes?.length ?? 0) < 2) return null;
-  const b = job.jobBikes?.find((x) => x.id === jobBikeId);
-  if (!b) return null;
-  return b.nickname?.trim() || [b.make, b.model].filter(Boolean).join(" ");
+/** The job's bikes in board order, named for estimate section headings. */
+function bikeRefs(job: Job): EstimateBikeRef[] {
+  return [...(job.jobBikes ?? [])]
+    .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
+    .map((b) => ({ id: b.id, name: estimateBikeName(b) }));
+}
+
+/** Section heading with the bike's subtotal; renders nothing for an ungrouped estimate. */
+function GroupHeading({ name, subtotal, className = "" }: { name: string | null; subtotal: number; className?: string }) {
+  if (!name) return null;
+  return (
+    <div className={`flex items-baseline justify-between gap-2 text-xs font-semibold text-slate-600 ${className}`}>
+      <span className="truncate uppercase tracking-wide">{name}</span>
+      <span className="tabular-nums">${subtotal.toFixed(2)}</span>
+    </div>
+  );
 }
 
 let draftSeq = 0;
@@ -58,7 +75,7 @@ export function EstimateTab({ job, onJobUpdated }: { job: Job; onJobUpdated?: (j
   const [notice, setNotice] = useState<{ tone: "ok" | "warn" | "error"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const bikes = job.jobBikes ?? [];
+  const bikes = useMemo(() => bikeRefs(job), [job]);
   const multiBike = bikes.length > 1;
 
   const load = useCallback(async () => {
@@ -226,7 +243,7 @@ export function EstimateTab({ job, onJobUpdated }: { job: Job; onJobUpdated?: (j
 
       {open ? (
         <OpenEstimate
-          job={job}
+          bikes={bikes}
           estimate={open}
           busy={busy}
           onCopyLink={copyLink}
@@ -239,7 +256,7 @@ export function EstimateTab({ job, onJobUpdated }: { job: Job; onJobUpdated?: (j
         <p className="text-sm text-slate-500">This job is closed, so estimates can&apos;t be sent.</p>
       ) : (
         <EstimateBuilder
-          job={job}
+          bikes={bikes}
           multiBike={multiBike}
           busy={busy}
           alreadyWaiting={job.stage === "WAITING_ON_CUSTOMER"}
@@ -273,20 +290,27 @@ export function EstimateTab({ job, onJobUpdated }: { job: Job; onJobUpdated?: (j
                     &ldquo;{e.customerComment}&rdquo;
                   </p>
                 )}
-                <ul className="mt-2 space-y-1 text-sm">
-                  {e.items.map((i) => (
-                    <li key={i.id} className="flex items-center justify-between gap-2">
-                      <span className="flex min-w-0 items-center gap-2">
-                        <DecisionBadge decision={e.status === "CANCELLED" ? "PENDING" : i.decision} />
-                        <span className={`truncate ${i.decision === "DECLINED" ? "text-slate-500" : "text-slate-700"}`}>
-                          {i.name}
-                          {i.quantity > 1 && <span className="text-slate-400"> × {i.quantity}</span>}
-                        </span>
-                      </span>
-                      <span className="tabular-nums text-slate-600">${i.lineTotal.toFixed(2)}</span>
-                    </li>
-                  ))}
-                </ul>
+                {groupEstimateItemsByBike(e.items, bikes, (i) => i.lineTotal).map((g) => (
+                  <div key={g.jobBikeId ?? "job"} className="mt-2">
+                    <GroupHeading name={g.name} subtotal={g.subtotal} className="mb-1" />
+                    <ul className="space-y-1 text-sm">
+                      {g.items.map((i) => (
+                        <li key={i.id} className="flex items-center justify-between gap-2">
+                          <span className="flex min-w-0 items-center gap-2">
+                            <DecisionBadge decision={e.status === "CANCELLED" ? "PENDING" : i.decision} />
+                            <span
+                              className={`truncate ${i.decision === "DECLINED" ? "text-slate-500" : "text-slate-700"}`}
+                            >
+                              {i.name}
+                              {i.quantity > 1 && <span className="text-slate-400"> × {i.quantity}</span>}
+                            </span>
+                          </span>
+                          <span className="tabular-nums text-slate-600">${i.lineTotal.toFixed(2)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
                 {e.items.some((i) => i.decision === "DECLINED") && e.status === "RESPONDED" && (
                   <p className="mt-2 text-xs text-slate-500">
                     Declined items are kept here as recommended work for a future visit.
@@ -324,14 +348,14 @@ function DecisionBadge({ decision }: { decision: "PENDING" | "APPROVED" | "DECLI
 }
 
 function OpenEstimate({
-  job,
+  bikes,
   estimate,
   busy,
   onCopyLink,
   onWithdraw,
   onRecord,
 }: {
-  job: Job;
+  bikes: EstimateBikeRef[];
   estimate: SerializedEstimate;
   busy: boolean;
   onCopyLink: () => void;
@@ -362,44 +386,45 @@ function OpenEstimate({
         </p>
       )}
 
-      <ul className="mt-3 divide-y divide-violet-100 rounded-lg border border-violet-100 bg-white">
-        {estimate.items.map((item) => {
-          const bike = bikeName(job, item.jobBikeId);
-          return (
-            <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
-              <span className="min-w-0">
-                <span className="text-slate-800">{item.name}</span>
-                {item.quantity > 1 && <span className="text-slate-400"> × {item.quantity}</span>}
-                {bike && <span className="block text-xs text-slate-500">{bike}</span>}
-              </span>
-              <span className="flex items-center gap-2">
-                {recording && (
-                  <span className="inline-flex overflow-hidden rounded-lg border border-slate-200 text-xs font-semibold">
-                    {(["APPROVED", "DECLINED"] as const).map((d) => (
-                      <button
-                        key={d}
-                        type="button"
-                        aria-pressed={decisions[item.id] === d}
-                        onClick={() => setDecisions((prev) => ({ ...prev, [item.id]: d }))}
-                        className={`px-2.5 py-1 ${
-                          decisions[item.id] === d
-                            ? d === "APPROVED"
-                              ? "bg-emerald-600 text-white"
-                              : "bg-red-600 text-white"
-                            : "bg-white text-slate-600 hover:bg-slate-50"
-                        }`}
-                      >
-                        {d === "APPROVED" ? "Approve" : "Decline"}
-                      </button>
-                    ))}
-                  </span>
-                )}
-                <span className="tabular-nums text-slate-700">${item.lineTotal.toFixed(2)}</span>
-              </span>
-            </li>
-          );
-        })}
-      </ul>
+      {groupEstimateItemsByBike(estimate.items, bikes, (i) => i.lineTotal).map((g) => (
+        <div key={g.jobBikeId ?? "job"} className="mt-3">
+          <GroupHeading name={g.name} subtotal={g.subtotal} className="mb-1 px-1" />
+          <ul className="divide-y divide-violet-100 rounded-lg border border-violet-100 bg-white">
+            {g.items.map((item) => (
+              <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
+                <span className="min-w-0">
+                  <span className="text-slate-800">{item.name}</span>
+                  {item.quantity > 1 && <span className="text-slate-400"> × {item.quantity}</span>}
+                </span>
+                <span className="flex items-center gap-2">
+                  {recording && (
+                    <span className="inline-flex overflow-hidden rounded-lg border border-slate-200 text-xs font-semibold">
+                      {(["APPROVED", "DECLINED"] as const).map((d) => (
+                        <button
+                          key={d}
+                          type="button"
+                          aria-pressed={decisions[item.id] === d}
+                          onClick={() => setDecisions((prev) => ({ ...prev, [item.id]: d }))}
+                          className={`px-2.5 py-1 ${
+                            decisions[item.id] === d
+                              ? d === "APPROVED"
+                                ? "bg-emerald-600 text-white"
+                                : "bg-red-600 text-white"
+                              : "bg-white text-slate-600 hover:bg-slate-50"
+                          }`}
+                        >
+                          {d === "APPROVED" ? "Approve" : "Decline"}
+                        </button>
+                      ))}
+                    </span>
+                  )}
+                  <span className="tabular-nums text-slate-700">${item.lineTotal.toFixed(2)}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
 
       {recording ? (
         <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -460,14 +485,14 @@ function OpenEstimate({
 }
 
 function EstimateBuilder({
-  job,
+  bikes,
   multiBike,
   busy,
   alreadyWaiting,
   hasCustomer,
   onSend,
 }: {
-  job: Job;
+  bikes: EstimateBikeRef[];
   multiBike: boolean;
   busy: boolean;
   alreadyWaiting: boolean;
@@ -484,8 +509,11 @@ function EstimateBuilder({
   const [customName, setCustomName] = useState("");
   const [customPrice, setCustomPrice] = useState("");
 
-  const bikes = job.jobBikes ?? [];
-  const defaultBikeId = bikes.length === 1 ? bikes[0].id : null;
+  // New lines go to this bike. On a multi-bike job it starts on the first bike,
+  // so the estimate is broken out per bike unless staff pick "Whole job".
+  const [targetBikeId, setTargetBikeId] = useState<string | null>(bikes[0]?.id ?? null);
+  const defaultBikeId = bikes.some((b) => b.id === targetBikeId) ? targetBikeId : null;
+  const groups = groupEstimateItemsByBike(items, bikes, (i) => i.unitPrice * i.quantity);
 
   useEffect(() => {
     fetch("/api/services", { cache: "no-store" })
@@ -572,6 +600,32 @@ function EstimateBuilder({
       </div>
 
       <div className="rounded-xl border border-slate-200 p-3">
+        {multiBike && (
+          <div className="mb-3">
+            <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">Adding to</p>
+            <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Bike for new items">
+              {[...bikes, { id: null, name: WHOLE_JOB_LABEL }].map((b) => {
+                const selected = defaultBikeId === b.id;
+                return (
+                  <button
+                    key={b.id ?? "job"}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    onClick={() => setTargetBikeId(b.id)}
+                    className={`max-w-full truncate rounded-full border px-3 py-1 text-sm font-medium ${
+                      selected
+                        ? "border-blue-600 bg-blue-600 text-white"
+                        : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-800"
+                    }`}
+                  >
+                    {b.name}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
         <div className="mb-3 inline-flex rounded-lg border border-slate-200 p-0.5 text-sm" role="tablist">
           {(["service", "product", "custom"] as const).map((m) => (
             <button
@@ -657,62 +711,69 @@ function EstimateBuilder({
       </div>
 
       {items.length > 0 && (
-        <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
-          {items.map((item) => (
-            <li key={item.key} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
-              <span className="min-w-0 flex-1 truncate text-slate-800">{item.name}</span>
-              {multiBike && (
-                <select
-                  value={item.jobBikeId ?? ""}
-                  onChange={(e) => update(item.key, { jobBikeId: e.target.value || null })}
-                  aria-label="Bike"
-                  className="rounded-lg border border-slate-300 px-2 py-1 text-xs"
-                >
-                  <option value="">Any bike</option>
-                  {(job.jobBikes ?? []).map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.nickname?.trim() || [b.make, b.model].filter(Boolean).join(" ")}
-                    </option>
-                  ))}
-                </select>
-              )}
-              <input
-                type="number"
-                min={1}
-                value={item.quantity}
-                onChange={(e) => update(item.key, { quantity: Math.max(1, parseInt(e.target.value, 10) || 1) })}
-                aria-label={`Quantity for ${item.name}`}
-                className="w-16 rounded-lg border border-slate-300 px-2 py-1 text-right"
-              />
-              <div className="relative w-24">
-                <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-slate-400">$</span>
-                <input
-                  type="number"
-                  min={0}
-                  step="0.01"
-                  value={item.unitPrice}
-                  onChange={(e) => update(item.key, { unitPrice: Math.max(0, parseFloat(e.target.value) || 0) })}
-                  aria-label={`Price for ${item.name}`}
-                  className="w-full rounded-lg border border-slate-300 py-1 pl-5 pr-2 text-right"
-                />
-              </div>
-              <button
-                type="button"
-                onClick={() => setItems((prev) => prev.filter((i) => i.key !== item.key))}
-                aria-label={`Remove ${item.name}`}
-                className="rounded p-1 text-slate-400 hover:text-red-600"
-              >
-                <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-            </li>
+        <div className="overflow-hidden rounded-xl border border-slate-200">
+          {groups.map((g) => (
+            <div key={g.jobBikeId ?? "job"} className="border-b border-slate-100">
+              <GroupHeading name={g.name} subtotal={g.subtotal} className="bg-slate-50 px-3 py-1.5" />
+              <ul className="divide-y divide-slate-100">
+                {g.items.map((item) => (
+                  <li key={item.key} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
+                    <span className="min-w-0 flex-1 truncate text-slate-800">{item.name}</span>
+                    {multiBike && (
+                      <select
+                        value={item.jobBikeId ?? ""}
+                        onChange={(e) => update(item.key, { jobBikeId: e.target.value || null })}
+                        aria-label={`Bike for ${item.name}`}
+                        className="max-w-[9rem] rounded-lg border border-slate-300 px-2 py-1 text-xs"
+                      >
+                        {bikes.map((b) => (
+                          <option key={b.id} value={b.id}>
+                            {b.name}
+                          </option>
+                        ))}
+                        <option value="">{WHOLE_JOB_LABEL}</option>
+                      </select>
+                    )}
+                    <input
+                      type="number"
+                      min={1}
+                      value={item.quantity}
+                      onChange={(e) => update(item.key, { quantity: Math.max(1, parseInt(e.target.value, 10) || 1) })}
+                      aria-label={`Quantity for ${item.name}`}
+                      className="w-16 rounded-lg border border-slate-300 px-2 py-1 text-right"
+                    />
+                    <div className="relative w-24">
+                      <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-slate-400">$</span>
+                      <input
+                        type="number"
+                        min={0}
+                        step="0.01"
+                        value={item.unitPrice}
+                        onChange={(e) => update(item.key, { unitPrice: Math.max(0, parseFloat(e.target.value) || 0) })}
+                        aria-label={`Price for ${item.name}`}
+                        className="w-full rounded-lg border border-slate-300 py-1 pl-5 pr-2 text-right"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setItems((prev) => prev.filter((i) => i.key !== item.key))}
+                      aria-label={`Remove ${item.name}`}
+                      className="rounded p-1 text-slate-400 hover:text-red-600"
+                    >
+                      <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                      </svg>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
           ))}
-          <li className="flex items-center justify-between px-3 py-2">
+          <div className="flex items-center justify-between px-3 py-2">
             <span className="text-sm font-semibold text-slate-700">Estimate total</span>
             <Price amount={total} variant="total" />
-          </li>
-        </ul>
+          </div>
+        </div>
       )}
 
       <div>

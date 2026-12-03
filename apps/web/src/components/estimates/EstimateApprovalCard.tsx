@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { SerializedEstimate } from "@/lib/job-estimates";
 import { jobAccessApiSuffix } from "@/lib/job-access-url";
+import { groupEstimateItemsByBike } from "@/lib/estimate-bike-groups";
 
 type Decision = "APPROVED" | "DECLINED";
 
@@ -23,7 +24,7 @@ export function EstimateApprovalCard({
 }: {
   jobId: string;
   jobAccess: string | null;
-  /** jobBikeId → display name, for multi-bike jobs. */
+  /** jobBikeId → display name in bike order, for multi-bike jobs; the estimate is broken out per bike. */
   bikeNames: Record<string, string>;
   onOpenChange?: (hasOpenEstimate: boolean) => void;
   onAnswered?: () => void;
@@ -84,6 +85,14 @@ export function EstimateApprovalCard({
 
   const setAll = (d: Decision) =>
     setDecisions(Object.fromEntries(estimate.items.map((i) => [i.id, d])));
+  const setGroup = (ids: string[], d: Decision) =>
+    setDecisions((prev) => ({ ...prev, ...Object.fromEntries(ids.map((id) => [id, d])) }));
+
+  const groups = groupEstimateItemsByBike(
+    estimate.items,
+    Object.entries(bikeNames).map(([id, name]) => ({ id, name })),
+    (i) => i.lineTotal
+  );
 
   async function submit() {
     if (!estimate || !allDecided) return;
@@ -154,64 +163,89 @@ export function EstimateApprovalCard({
         </button>
       </div>
 
-      <ul className="mt-3 space-y-2">
-        {estimate.items.map((item) => {
-          const d = decisions[item.id];
-          const bike = item.jobBikeId ? bikeNames[item.jobBikeId] : null;
-          return (
-            <li
-              key={item.id}
-              className={`rounded-xl border p-3 transition-colors ${
-                d === "APPROVED"
-                  ? "border-emerald-300 bg-emerald-50/60"
-                  : d === "DECLINED"
-                    ? "border-slate-200 bg-slate-50"
-                    : "border-slate-200"
-              }`}
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className={`text-sm font-medium ${d === "DECLINED" ? "text-slate-500 line-through" : "text-slate-900"}`}>
-                    {item.name}
-                    {item.quantity > 1 && <span className="font-normal text-slate-500"> × {item.quantity}</span>}
-                  </p>
-                  {bike && <p className="text-xs text-slate-500">{bike}</p>}
-                  {item.description && (
-                    <p className="mt-0.5 whitespace-pre-line text-xs leading-relaxed text-slate-500">{item.description}</p>
-                  )}
-                </div>
-                <span className="text-sm font-semibold tabular-nums text-slate-900">{money(item.lineTotal)}</span>
-              </div>
-              <div className="mt-2 grid grid-cols-2 gap-2" role="group" aria-label={`Decision for ${item.name}`}>
+      {groups.map((g) => (
+        <div key={g.jobBikeId ?? "job"} className="mt-4">
+          {g.name && (
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+              <h3 className="text-sm font-semibold text-slate-900">
+                {g.name} <span className="font-normal tabular-nums text-slate-500">· {money(g.subtotal)}</span>
+              </h3>
+              <span className="flex gap-3 text-xs font-medium">
                 <button
                   type="button"
-                  aria-pressed={d === "APPROVED"}
-                  onClick={() => setDecisions((prev) => ({ ...prev, [item.id]: "APPROVED" }))}
-                  className={`rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
+                  onClick={() => setGroup(g.items.map((i) => i.id), "APPROVED")}
+                  className="text-emerald-700 hover:text-emerald-800"
+                >
+                  Approve these
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setGroup(g.items.map((i) => i.id), "DECLINED")}
+                  className="text-slate-500 hover:text-slate-700"
+                >
+                  Decline these
+                </button>
+              </span>
+            </div>
+          )}
+          <ul className="space-y-2">
+            {g.items.map((item) => {
+              const d = decisions[item.id];
+              return (
+                <li
+                  key={item.id}
+                  className={`rounded-xl border p-3 transition-colors ${
                     d === "APPROVED"
-                      ? "bg-emerald-600 text-white"
-                      : "border border-slate-200 bg-white text-slate-700 hover:bg-emerald-50"
+                      ? "border-emerald-300 bg-emerald-50/60"
+                      : d === "DECLINED"
+                        ? "border-slate-200 bg-slate-50"
+                        : "border-slate-200"
                   }`}
                 >
-                  Approve
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={d === "DECLINED"}
-                  onClick={() => setDecisions((prev) => ({ ...prev, [item.id]: "DECLINED" }))}
-                  className={`rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
-                    d === "DECLINED"
-                      ? "bg-slate-700 text-white"
-                      : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
-                  }`}
-                >
-                  Decline
-                </button>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className={`text-sm font-medium ${d === "DECLINED" ? "text-slate-500 line-through" : "text-slate-900"}`}>
+                        {item.name}
+                        {item.quantity > 1 && <span className="font-normal text-slate-500"> × {item.quantity}</span>}
+                      </p>
+                      {item.description && (
+                        <p className="mt-0.5 whitespace-pre-line text-xs leading-relaxed text-slate-500">{item.description}</p>
+                      )}
+                    </div>
+                    <span className="text-sm font-semibold tabular-nums text-slate-900">{money(item.lineTotal)}</span>
+                  </div>
+                  <div className="mt-2 grid grid-cols-2 gap-2" role="group" aria-label={`Decision for ${item.name}`}>
+                    <button
+                      type="button"
+                      aria-pressed={d === "APPROVED"}
+                      onClick={() => setDecisions((prev) => ({ ...prev, [item.id]: "APPROVED" }))}
+                      className={`rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
+                        d === "APPROVED"
+                          ? "bg-emerald-600 text-white"
+                          : "border border-slate-200 bg-white text-slate-700 hover:bg-emerald-50"
+                      }`}
+                    >
+                      Approve
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={d === "DECLINED"}
+                      onClick={() => setDecisions((prev) => ({ ...prev, [item.id]: "DECLINED" }))}
+                      className={`rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
+                        d === "DECLINED"
+                          ? "bg-slate-700 text-white"
+                          : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
+                      }`}
+                    >
+                      Decline
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
 
       <label htmlFor="estimate-comment" className="mt-4 block text-sm font-medium text-slate-700">
         Anything to tell the shop? <span className="font-normal text-slate-400">(optional)</span>

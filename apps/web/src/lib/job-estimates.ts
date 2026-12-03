@@ -13,6 +13,7 @@ import { sendPlainSms } from "@/lib/sms";
 import { normalizePhone } from "@/lib/phone";
 import { getCustomerNotificationBlockReason } from "@/lib/env";
 import { addCustomerSystemChatMessage } from "@/lib/system-chat";
+import { estimateBikeName, groupEstimateItemsByBike, type EstimateBikeRef } from "@/lib/estimate-bike-groups";
 
 /**
  * Estimates: work the shop proposes and the customer approves or declines item
@@ -438,7 +439,7 @@ type JobForEstimateDelivery = {
     smsConsent: boolean;
     smsConsentUpdatedAt: Date | null;
   } | null;
-  jobBikes: { id: string }[];
+  jobBikes: { id: string; make: string; model: string | null; nickname: string | null }[];
 };
 
 async function loadJobForDelivery(shopId: string, jobId: string) {
@@ -462,7 +463,10 @@ async function loadJobForDelivery(shopId: string, jobId: string) {
             smsConsentUpdatedAt: true,
           },
         },
-        jobBikes: { select: { id: true } },
+        jobBikes: {
+          select: { id: true, make: true, model: true, nickname: true },
+          orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+        },
       },
     }),
     prisma.shop.findUnique({ where: { id: shopId }, select: { id: true, name: true, subdomain: true } }),
@@ -473,6 +477,11 @@ async function loadJobForDelivery(shopId: string, jobId: string) {
 function bikeLabel(job: JobForEstimateDelivery): string {
   if (job.jobBikes.length > 1) return "bikes";
   return `${job.bikeMake} ${job.bikeModel}`.trim() || "bike";
+}
+
+/** The job's bikes, named, in board order: the sections a multi-bike estimate is broken into. */
+function estimateBikes(job: JobForEstimateDelivery): EstimateBikeRef[] {
+  return job.jobBikes.map((b) => ({ id: b.id, name: estimateBikeName(b) }));
 }
 
 function money(amount: number): string {
@@ -557,6 +566,7 @@ export async function deliverEstimate(estimate: EstimateWithItems): Promise<Esti
       bikeName: bike,
       message: serialized.message,
       items: serialized.items,
+      bikes: estimateBikes(job),
       total: serialized.total,
       reviewUrl: result.reviewUrl,
     });
@@ -619,6 +629,7 @@ export async function notifyEstimateResponse(estimate: EstimateWithItems): Promi
       customerName,
       bikeName: bike,
       items: serialized.items,
+      bikes: estimateBikes(job),
       approvedTotal: serialized.approvedTotal,
       customerComment: serialized.customerComment,
     })
@@ -630,8 +641,11 @@ export async function notifyEstimateResponse(estimate: EstimateWithItems): Promi
       if (!job.customer) return;
       const features = await getAppFeatures(shop.id);
       if (!features.chatEnabled) return;
-      const lines = serialized.items.map(
-        (i) => `${i.decision === "APPROVED" ? "✓" : "✗"} ${i.name} (${money(i.lineTotal)})`
+      const lines = groupEstimateItemsByBike(serialized.items, estimateBikes(job), (i) => i.lineTotal).flatMap(
+        (g) => [
+          ...(g.name ? [`${g.name}:`] : []),
+          ...g.items.map((i) => `${i.decision === "APPROVED" ? "✓" : "✗"} ${i.name} (${money(i.lineTotal)})`),
+        ]
       );
       const body =
         approved.length === 0
