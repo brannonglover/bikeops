@@ -11,7 +11,7 @@ A failed test is only useful with its trace, so note the time of every test call
 ## Before you start
 
 1. The backend with the `CallTrace` migration is deployed to production. Without it, traces wait on the phone and retry; calls still work.
-2. The internal build is installed on the test iPhone from its EAS install link. Its version is 1.47.0, and its build number is newer than the App Store build.
+2. The internal build (EAS build `019ac8ae-1630-4514-b13b-8b4c3ef35431`) is installed on the test iPhone from its EAS install link. It reports version 1.47.0 (202604071266), the same as the App Store build, so it replaces the App Store app on the phone. To tell them apart, check for the `callkit_incoming_report_requested` event in the first trace. Reinstall from the App Store to go back.
 3. Sign in as BBM staff and open the Calls tab once. This registers the phone for incoming calls.
 4. Keep a second phone to act as the caller. For the multi-device tests, use a second staff device signed in too.
 5. For each test, write down:
