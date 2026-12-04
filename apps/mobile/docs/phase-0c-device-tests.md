@@ -20,6 +20,24 @@ A failed test is only useful with its trace, so note the time of every test call
    - the result, pass or fail;
    - what you heard.
 
+## Switching between the internal and App Store builds
+
+Both builds use the same bundle ID (`com.brannonglover.bikeops.app`), the same production APNs environment and the same Twilio push credential. Only one of them can be on the phone at a time.
+
+**Why the switch can't leave conflicting registrations:**
+- **Twilio:** a registration is keyed by the staff identity (`shop_…_staff_…`) and the phone's VoIP push token. Both builds use the same identity, so the phone has one registration whichever build is installed. If the push token changes after a reinstall, the old token is dead. A push to it fails at APNs, and Twilio drops that binding. The app registers again every time a signed-in staff member opens it.
+- **Ordinary push notifications** (the queue path's `incoming_call` alert): tokens are stored per token in `PushToken`. The server deletes a token when Expo reports `DeviceNotRegistered`, and the app deletes its own on sign-out.
+
+**Installing the internal build:** install it over the App Store app from the EAS link. Data and sign-in are kept. Open the app once so it registers again.
+
+**Going back to the App Store build (rollback):**
+1. Delete the app from the phone. Both builds report the same version (1.47.0, 202604071266), so the App Store shows "Open" instead of offering to reinstall while the internal build is installed.
+2. Reinstall BikeOps from the App Store.
+3. Sign in as staff. Open the Calls tab once and allow notifications and the microphone if asked. This registers the phone with Twilio and stores its push token.
+4. Make one test call to confirm it rings.
+
+No server-side cleanup is needed. Signing out before deleting the app is optional. It unregisters from Twilio and removes the push token immediately, rather than waiting for the dead-token cleanup.
+
 ## How to get a trace for a failed call
 
 The phone uploads a trace as soon as the call ends. If the upload fails, it retries when the app returns to the foreground. After a failed test, open the app once and leave it in the foreground for a few seconds.
