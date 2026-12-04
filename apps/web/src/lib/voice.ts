@@ -330,7 +330,69 @@ export async function authenticateVoiceWebhook(
     return new NextResponse("Not found", { status: 404 });
   }
 
+  logVoiceWebhook(request, shop.id, params);
   return { shop, params };
+}
+
+/** Twilio fields worth keeping from a webhook: the call's identity and where it stands. */
+const LOGGED_WEBHOOK_PARAMS = [
+  "CallSid",
+  "ParentCallSid",
+  "CallStatus",
+  "Direction",
+  "DialCallSid",
+  "DialCallStatus",
+  "DialCallDuration",
+  "DequeueingCallSid",
+  "QueueResult",
+  "QueueTime",
+  "QueuePosition",
+  "CallDuration",
+  "SequenceNumber",
+  "Timestamp",
+] as const;
+
+/**
+ * One JSON line per authenticated voice webhook: which route, which call, and
+ * Twilio's view of its state at that moment. Phone numbers are left out.
+ *
+ * Together with the device traces (POST /api/calls/diagnostics, joined on the
+ * CallSids) this is the server half of a call's timeline — how long the
+ * caller rang before a device answered, when the bridge happened, and which
+ * leg ended first.
+ */
+export function logVoiceWebhook(
+  request: NextRequest,
+  shopId: string,
+  params: Record<string, string>,
+  extra?: Record<string, unknown>
+): void {
+  const fields: Record<string, unknown> = {
+    tag: "[voice] webhook",
+    route: request.nextUrl.pathname.replace(/^\/api\/webhooks\/twilio\/voice\//, ""),
+    shopId,
+    at: new Date().toISOString(),
+  };
+  for (const key of LOGGED_WEBHOOK_PARAMS) {
+    if (params[key]) fields[key] = params[key];
+  }
+  for (const key of ["callId", "legId", "mode", "Mode"]) {
+    const value = request.nextUrl.searchParams.get(key) ?? params[key];
+    if (value) fields[key] = value;
+  }
+  console.info(JSON.stringify(extra ? { ...fields, ...extra } : fields));
+}
+
+/** A routing decision, logged alongside the webhook that made it. */
+export function logVoiceRouting(fields: {
+  shopId: string;
+  callId: string;
+  callSid: string;
+  path: "ai_agent" | "direct_ring" | "queue";
+  reason?: string;
+  ringTargets?: number;
+}): void {
+  console.info(JSON.stringify({ tag: "[voice] routing", at: new Date().toISOString(), ...fields }));
 }
 
 /** Map Twilio's raw CallStatus string to our CallStatus enum. */
