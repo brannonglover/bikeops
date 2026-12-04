@@ -10,10 +10,10 @@ Both directions are now guarded at build time, and both compare the **Supabase p
 
 | Script | Runs on | Fails the build when |
 |--------|---------|----------------------|
-| `scripts/check-preview-db-isolation.js` | `VERCEL_ENV=preview` | Preview's ref **equals** `PRODUCTION_SUPABASE_PROJECT_REF` |
+| `scripts/check-preview-db-isolation.js` | Any Vercel build that is not Production (Preview, Development, or `VERCEL_ENV` unset) | It cannot prove the database is not production: `PRODUCTION_SUPABASE_PROJECT_REF`, `DATABASE_URL` or `DIRECT_URL` is missing, a ref can't be read from either URL, or either ref **equals** `PRODUCTION_SUPABASE_PROJECT_REF` |
 | `scripts/check-production-env.js` | `VERCEL_ENV=production` | Production's ref **differs** from `PRODUCTION_SUPABASE_PROJECT_REF`, or `SUPABASE_JWT_SECRET` does not verify `NEXT_PUBLIC_SUPABASE_ANON_KEY` |
 
-Both need `PRODUCTION_SUPABASE_PROJECT_REF` set on the scope they guard (the ref is not secret). Each skips with a warning rather than failing when it cannot tell — an absent var, a non-legacy key format. Emergency bypasses: `SKIP_PREVIEW_DB_ISOLATION=true`, `SKIP_PRODUCTION_ENV_GUARD=true`.
+Both need `PRODUCTION_SUPABASE_PROJECT_REF` set on the scope they guard (the ref is not secret). The Preview check fails closed: when it cannot tell, the build stops before `migrate deploy`. The Production check still skips with a warning when it cannot tell — an absent var, a non-legacy key format — so it never blocks a legitimate production deploy. Builds outside Vercel are not checked. Emergency bypasses: `SKIP_PREVIEW_DB_ISOLATION=true`, `SKIP_PRODUCTION_ENV_GUARD=true`.
 
 Spot-check a running deployment:
 
