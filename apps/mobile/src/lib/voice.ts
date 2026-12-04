@@ -1,4 +1,4 @@
-import { Platform } from "react-native";
+import { NativeModules, Platform } from "react-native";
 import { setIsAudioActiveAsync } from "expo-audio";
 import { AudioDevice, Call, CallInvite, CallKit, Voice } from "@twilio/voice-react-native-sdk";
 import { getVoiceAccessToken } from "@/lib/api";
@@ -62,31 +62,77 @@ export async function configureCallKit(): Promise<void> {
   } as CallKit.ConfigurationOptions);
 }
 
+/** What releaseAudioSession did, for the call's diagnostics trace. */
+export type AudioReleaseOutcome =
+  | "released"
+  /** CallKit has claimed or holds the session (native check); left alone. */
+  | "skipped_call_owns_session"
+  /** Android: a call exists, so the session may be the call's; left alone. */
+  | "skipped_call_active"
+  /** Couldn't tell whether a call owns the session, so nothing was touched. */
+  | "skipped_unknown"
+  /** iOS binary without the native check (an older build running newer JS). */
+  | "unavailable"
+  | "failed";
+
+type NativeReleaseResult = { outcome?: string; reason?: string | null };
+
 /**
- * Hands the app's audio session back before a call is placed.
+ * Hands the app's own audio back before CallKit needs the session.
  *
- * Audio elsewhere in the app activates the process-wide AVAudioSession and
- * leaves it active. That is the session the SDK has to hand to CallKit to
- * start a call, and a refused CXStartCallAction leaves connect() neither
- * resolving nor rejecting: the screen sits on "Answering…" and no call ever
- * reaches Twilio. It is the same failure the in-app ring caused before it was
- * removed, which is why this guards the connect itself rather than any one
- * thing that plays audio.
+ * Something in the app that played or recorded sound — the greeting recorder,
+ * a voicemail — can leave the process-wide AVAudioSession active. CallKit has
+ * to activate that session itself to start or answer a call, and Twilio only
+ * turns call audio on when it does (provider:didActivateAudioSession:), so a
+ * session the app is still holding can delay that activation or swallow it.
+ * Deactivating first leaves it free.
  *
- * Reaches expo-audio and nothing else — in practice the greeting recorder and
- * its preview. This is narrower than it looks, and the gap has already cost
- * the shop a day of calling: voicemail playback moved to expo-video, which
- * keeps a session of its own that setIsAudioActiveAsync cannot touch, so this
- * guard ran, reported success, and released nothing. Playback is handled
- * where it starts instead — see audioMixingMode in VoicemailPanel. Anything
- * new that makes a sound belongs in one of those two places; this function is
- * not the catch-all its position in the connect path suggests.
+ * On iOS the decision is native, not JS: JS call state can lag (an answer
+ * from the lock screen happens while JS is asleep), and a check here followed
+ * by a deactivation in a second bridge call would leave a gap between them.
+ * The patched SDK's bikeops_releaseAppAudioSession checks CallKit's claim on
+ * the session and deactivates in one main-queue block — the queue CallKit's
+ * answer, start and activation callbacks arrive on — so it can never
+ * deactivate a session CallKit is acquiring or owns. A call that is only
+ * ringing has no claim yet, which is what makes releasing during the ring
+ * safe.
+ *
+ * If the native method is missing, nothing is released: no manual fallback.
  */
-async function releaseAudioSession(): Promise<void> {
+export async function releaseAudioSession(): Promise<AudioReleaseOutcome> {
+  if (Platform.OS === "ios") {
+    const native = NativeModules.TwilioVoiceReactNative as
+      | { bikeops_releaseAppAudioSession?: () => Promise<NativeReleaseResult> }
+      | undefined;
+    if (typeof native?.bikeops_releaseAppAudioSession !== "function") return "unavailable";
+    try {
+      const result = await native.bikeops_releaseAppAudioSession();
+      switch (result?.outcome) {
+        case "released":
+        case "skipped_call_owns_session":
+        case "failed":
+          return result.outcome;
+        default:
+          return "skipped_unknown";
+      }
+    } catch {
+      return "failed";
+    }
+  }
+
+  // Android has no CallKit session to protect; audio focus is per request.
+  // Still leave things alone while the SDK has any call.
+  try {
+    const calls = await getVoiceDevice().getCalls();
+    if (calls.size > 0) return "skipped_call_active";
+  } catch {
+    return "skipped_unknown";
+  }
   try {
     await setIsAudioActiveAsync(false);
+    return "released";
   } catch {
-    // Busy, or never activated in the first place. Worth dialing regardless.
+    return "failed";
   }
 }
 
@@ -176,18 +222,30 @@ export async function answerQueuedCall(
  * with no Call object to hang up. Sweeping before dialing and after a failure
  * is what keeps one bad attempt from poisoning all the rest.
  */
-export async function releaseStrayCalls(): Promise<void> {
+export async function releaseStrayCalls(keep?: (call: Call) => boolean): Promise<void> {
   try {
     const calls = await getVoiceDevice().getCalls();
+    // `keep` is asked per call, after the list arrives, so a call that became
+    // current while the list was being fetched is still spared.
     await Promise.all(
-      Array.from(calls.values()).map((call) =>
-        call.disconnect().catch(() => {
-          // Already gone — nothing to release.
-        })
-      )
+      Array.from(calls.values())
+        .filter((call) => !keep?.(call))
+        .map((call) =>
+          call.disconnect().catch(() => {
+            // Already gone — nothing to release.
+          })
+        )
     );
   } catch {
     // Best-effort cleanup; never block placing or ending a call.
+  }
+}
+
+/** The SDK did not hand back a call in time. Distinct so callers can clean up after it. */
+export class ConnectTimeoutError extends Error {
+  constructor() {
+    super("The call couldn't be connected. Please try again.");
+    this.name = "ConnectTimeoutError";
   }
 }
 
@@ -198,10 +256,7 @@ export async function releaseStrayCalls(): Promise<void> {
  */
 export function withConnectTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
   return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(
-      () => reject(new Error("The call couldn't be connected. Please try again.")),
-      ms
-    );
+    const timer = setTimeout(() => reject(new ConnectTimeoutError()), ms);
     work.then(
       (value) => {
         clearTimeout(timer);

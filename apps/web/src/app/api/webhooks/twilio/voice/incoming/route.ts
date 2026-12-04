@@ -8,6 +8,7 @@ import {
   buildIncomingCallTwiml,
   buildQueueName,
   getVoiceWebhookBaseUrl,
+  logVoiceRouting,
 } from "@/lib/voice";
 import { ringStaffForHeldCaller } from "@/lib/voice-legs";
 import { isDirectRingEnabled, ringStaffTwiml } from "@/lib/voice-ring";
@@ -98,6 +99,7 @@ export async function POST(request: NextRequest) {
           // The call is answered either way; a missing stamp only costs the log.
           console.error("[voice] could not mark call as AI-answered:", error);
         });
+      logVoiceRouting({ shopId: shop.id, callId: call.id, callSid, path: "ai_agent" });
       return xmlResponse(agentTwiml);
     }
   }
@@ -108,7 +110,8 @@ export async function POST(request: NextRequest) {
 
   // Direct ring: every staff device rings natively and the caller hears a
   // real ring until one answers. Twilio does the rest — see ringStaffTwiml.
-  if (await isDirectRingEnabled(shop.id)) {
+  const directRing = await isDirectRingEnabled(shop.id);
+  if (directRing) {
     const ring = await ringStaffTwiml({
       shopId: shop.id,
       callId: call.id,
@@ -116,8 +119,20 @@ export async function POST(request: NextRequest) {
       fromNumber: fromE164,
       customerName,
     });
-    if (ring) return xmlResponse(ring);
+    if (ring) {
+      logVoiceRouting({ shopId: shop.id, callId: call.id, callSid, path: "direct_ring" });
+      return xmlResponse(ring);
+    }
   }
+
+  logVoiceRouting({
+    shopId: shop.id,
+    callId: call.id,
+    callSid,
+    path: "queue",
+    // Direct ring on but nothing to ring (no registered device) falls back here.
+    reason: directRing ? "direct_ring_unavailable" : "direct_ring_disabled",
+  });
 
   // Queue path. Ringing has to start before the TwiML response, or the caller
   // begins holding before any device has been told to wake up.

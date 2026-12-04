@@ -6,11 +6,27 @@ import {
   listAudioDevices,
   onAudioDevicesUpdated,
   placeOutboundCall,
+  releaseAudioSession,
   releaseStrayCalls,
   selectAudioDevice,
+  ConnectTimeoutError,
   withConnectTimeout,
 } from "@/lib/voice";
 import { declineCall } from "@/lib/api";
+import {
+  attachCallIds,
+  audioHealthFor,
+  beginCallTrace,
+  type CallIds,
+  drainNativeDiagnostics,
+  finishCallTrace,
+  recordCallEvent,
+  recordMediaSample,
+  recordStatsUnavailable,
+  refreshAudioHealth,
+  sdkUuidOf,
+} from "@/lib/call-diagnostics";
+import { sampleFromStatsReport } from "@/lib/call-health";
 
 export type CallStatus =
   | "idle"
@@ -44,7 +60,31 @@ export type CallState = {
    * the queue to answer, which is what retires the Answer button.
    */
   ringEndsAt: number | null;
+  /**
+   * Which connection attempt this state belongs to (0 when none). Async work
+   * only writes state while the attempt it started for is still the one on
+   * screen.
+   */
+  attemptId: number;
 };
+
+/** One dial or answer, from the tap (or CallKit action) to connected or given up. */
+type Attempt = {
+  id: number;
+  direction: "inbound" | "outbound";
+  /** The invite being answered, on the direct-ring path. */
+  invite: CallInvite | null;
+  /** The CallKit/SDK uuid of the attempt's call, once known. */
+  uuid: string | null;
+  ids: CallIds;
+};
+
+/** States a new incoming call may replace. */
+function isFree(status: CallStatus): boolean {
+  return (
+    status === "idle" || status === "disconnected" || status === "failed" || status === "voicemail"
+  );
+}
 
 const DISMISS_DELAY_MS = 3_000;
 
@@ -108,6 +148,27 @@ const CONNECT_TIMEOUT_MS = 12_000;
  */
 const CONNECT_SILENCE_TIMEOUT_MS = 20_000;
 
+/** What each bounded wait reports when it gives up, in the call's own words. */
+const TIMEOUT_MESSAGES = {
+  outbound: "The call couldn't be connected. Please try again.",
+  inbound: "The call was answered but couldn't connect. The caller may need to call back.",
+} as const;
+
+/** Media statistics cadence: frequent while a call settles, then relaxed. */
+const STATS_FAST_INTERVAL_MS = 2_000;
+const STATS_FAST_PERIOD_MS = 20_000;
+const STATS_SLOW_INTERVAL_MS = 10_000;
+
+/** The identifiers diagnostics correlate a call by, read off an SDK Call. */
+function idsOfCall(call: Call, callId?: string | null): CallIds {
+  return { callkitUuid: sdkUuidOf(call), callSid: call.getSid() ?? null, callId: callId ?? null };
+}
+
+/** The same for a ringing invite. */
+function idsOfInvite(invite: CallInvite, callId?: string | null): CallIds {
+  return { callkitUuid: sdkUuidOf(invite), callSid: invite.getCallSid(), callId: callId ?? null };
+}
+
 const IDLE_STATE: CallState = {
   status: "idle",
   number: null,
@@ -119,6 +180,7 @@ const IDLE_STATE: CallState = {
   connectedAt: null,
   pendingCallId: null,
   ringEndsAt: null,
+  attemptId: 0,
 };
 
 /**
@@ -135,14 +197,13 @@ const IDLE_STATE: CallState = {
  */
 export function useCallManager() {
   const [state, setState] = useState<CallState>(IDLE_STATE);
-  const callRef = useRef<Call | null>(null);
   /**
-   * Set when the user ends the call themselves. hangUp() clears the screen
-   * immediately, but disconnect() still fires Disconnected a moment later —
-   * without this the overlay would slide away and then bounce straight back
-   * showing "Call ended".
+   * The SDK Call this screen is showing. Every call event handler checks it
+   * is still this call before touching state: a late event from a call that
+   * already ended (or was given up on) must never end, or resurrect, the one
+   * on screen now.
    */
-  const endedByUserRef = useRef(false);
+  const callRef = useRef<Call | null>(null);
   /**
    * The Twilio invite behind a ringing inbound call, when staff are rung with
    * real Client invites. Null on the legacy path, where a notification
@@ -151,15 +212,92 @@ export function useCallManager() {
    * below are choosing between.
    */
   const inviteRef = useRef<CallInvite | null>(null);
+  /**
+   * The one connection attempt in flight: a dial, an in-app or lock-screen
+   * answer, or a queue answer. Its id is what scopes the connect timeout and
+   * every async continuation to this attempt; its uuid (once the SDK has a
+   * Call) is what the timeout may disconnect, and nothing else.
+   */
+  const attemptRef = useRef<Attempt | null>(null);
+  const attemptSeqRef = useRef(0);
+  /**
+   * SDK uuids whose events are already wired, for the life of the hook. The
+   * SDK can hand back more than one Call object for the same call — the
+   * invite's Accepted event and the accept() promise each build their own,
+   * and a foreground sweep finds it again — and every object receives every
+   * native event, so wiring a second one would handle each event twice.
+   */
+  const wiredUuidsRef = useRef<Set<string>>(new Set());
+  /** Identifiers of the call on screen, for diagnostics from effects. */
+  const callIdsRef = useRef<CallIds>({});
+
+  const beginAttempt = useCallback(
+    (direction: "inbound" | "outbound", invite: CallInvite | null, ids: CallIds): number => {
+      attemptSeqRef.current += 1;
+      const id = attemptSeqRef.current;
+      attemptRef.current = { id, direction, invite, uuid: invite ? sdkUuidOf(invite) : null, ids };
+      callIdsRef.current = ids;
+      return id;
+    },
+    []
+  );
+
+  const isCurrentAttempt = (id: number) => attemptRef.current?.id === id;
+
+  /** Spares whatever call is current when the sweep actually runs. */
+  const keepCurrentCall = useCallback((call: Call) => {
+    const current = callRef.current;
+    if (!current) return false;
+    if (current === call) return true;
+    const uuid = sdkUuidOf(call);
+    return uuid !== null && uuid === sdkUuidOf(current);
+  }, []);
 
   /** Wires the shared lifecycle events every connected call needs. */
-  const attachCallListeners = useCallback((call: Call) => {
+  const attachCallListeners = useCallback((call: Call, callId?: string | null) => {
+    const uuid = sdkUuidOf(call);
+    if (uuid !== null) {
+      if (wiredUuidsRef.current.has(uuid)) {
+        recordCallEvent("duplicate_call_handle_ignored", idsOfCall(call, callId));
+        return;
+      }
+      wiredUuidsRef.current.add(uuid);
+    } else if (callRef.current === call) {
+      return;
+    }
     callRef.current = call;
+    const attempt = attemptRef.current;
+    if (attempt && attempt.uuid === null) attempt.uuid = uuid;
+    const ids = () => idsOfCall(call, callId ?? callIdsRef.current.callId);
+    callIdsRef.current = ids();
+    recordCallEvent("listeners_attached", ids());
+
+    const isCurrent = () => callRef.current === call;
+    /** Late events from a call no longer on screen are recorded, never acted on. */
+    const stale = (event: string) => {
+      if (isCurrent()) return false;
+      recordCallEvent("stale_call_event_ignored", ids(), { data: { event } });
+      return true;
+    };
+    const retire = () => {
+      call.removeAllListeners();
+      if (uuid !== null) {
+        // Forget it a little later: duplicate handles for the same call can
+        // still surface (a late accept() result) and must not be re-wired.
+        setTimeout(() => wiredUuidsRef.current.delete(uuid), 60_000);
+      }
+    };
 
     call.on(Call.Event.Ringing, () => {
+      recordCallEvent("sdk_ringing", ids());
+      if (stale("ringing")) return;
       setState((prev) => ({ ...prev, status: "ringing" }));
     });
     call.on(Call.Event.Connected, () => {
+      callIdsRef.current = ids();
+      recordCallEvent("sdk_connected", ids());
+      if (stale("connected")) return;
+      if (attemptRef.current?.uuid === uuid) attemptRef.current = null;
       setState((prev) => ({
         ...prev,
         status: "connected",
@@ -169,12 +307,18 @@ export function useCallManager() {
       }));
     });
     call.on(Call.Event.Disconnected, (error) => {
+      recordCallEvent("sdk_disconnected", ids(), {
+        data: { code: error?.code ?? null, message: error?.message ?? null },
+      });
+      finishCallTrace(ids(), error ? "disconnected_with_error" : "disconnected");
+      retire();
+      // Ended by hangUp or the connect timeout (both drop callRef first), or a
+      // call superseded by a newer one: the screen already says what to say.
+      if (stale("disconnected")) return;
       callRef.current = null;
-      if (endedByUserRef.current) {
-        // Already back at idle by the user's own action; nothing to announce.
-        endedByUserRef.current = false;
-        return;
-      }
+      const wasAttempt = attemptRef.current?.uuid === uuid;
+      const viaInvite = wasAttempt && attemptRef.current?.invite != null;
+      if (wasAttempt) attemptRef.current = null;
       setState((prev) => {
         if (error) {
           return { ...prev, status: "disconnected", error: error.message ?? null };
@@ -191,9 +335,19 @@ export function useCallManager() {
             error: "They didn't pick up — the line was busy or rang out.",
           };
         }
-        // The inbound equivalent: the answer leg found nobody in the queue,
-        // so the caller had already been handed on.
         if (prev.direction === "inbound" && prev.connectedAt === null) {
+          // Direct ring: the caller hung up mid-answer, or another phone's
+          // answer won the claim and this leg was released.
+          if (viaInvite) {
+            return {
+              ...prev,
+              status: "disconnected",
+              error:
+                "The call ended before it connected — the caller hung up or another phone answered.",
+            };
+          }
+          // Queue path: the answer leg found nobody in the queue, so the
+          // caller had already been handed on.
           return { ...prev, status: "voicemail", error: null };
         }
         // A call that ran its course needs no announcement — the screen going
@@ -201,46 +355,88 @@ export function useCallManager() {
         return IDLE_STATE;
       });
     });
-    call.on(Call.Event.Reconnecting, () => {
+    call.on(Call.Event.Reconnecting, (error) => {
+      recordCallEvent("sdk_reconnecting", ids(), { data: { code: error?.code ?? null } });
+      if (stale("reconnecting")) return;
       setState((prev) => ({ ...prev, status: "reconnecting" }));
     });
     call.on(Call.Event.Reconnected, () => {
+      recordCallEvent("sdk_reconnected", ids());
+      if (stale("reconnected")) return;
       setState((prev) => ({ ...prev, status: "connected" }));
     });
     call.on(Call.Event.ConnectFailure, (error) => {
+      recordCallEvent("sdk_connect_failure", ids(), {
+        data: { code: error?.code ?? null, message: error?.message ?? null },
+      });
+      finishCallTrace(ids(), "connect_failure");
+      retire();
+      if (stale("connect_failure")) return;
       callRef.current = null;
+      if (attemptRef.current?.uuid === uuid) attemptRef.current = null;
       setState((prev) => ({ ...prev, status: "failed", error: error?.message ?? null }));
     });
   }, []);
 
   const startCall = useCallback(
     async (toNumber: string, displayName?: string) => {
-      endedByUserRef.current = false;
+      const traceId = beginCallTrace("outbound");
+      const attemptId = beginAttempt("outbound", null, {});
+      callRef.current = null;
       setState({
         ...IDLE_STATE,
         status: "connecting",
         number: toNumber,
         displayName: displayName ?? null,
         direction: "outbound",
+        attemptId,
       });
+      recordCallEvent("dial_requested", {}, { direction: "outbound" });
 
+      let dialing: Promise<Call> | null = null;
       try {
         // Clear anything a previous failed attempt left holding CallKit's
         // single call slot, or this dial is refused before it starts.
-        await releaseStrayCalls();
-        attachCallListeners(
-          await withConnectTimeout(placeOutboundCall(toNumber, displayName), CONNECT_TIMEOUT_MS)
-        );
+        await releaseStrayCalls(keepCurrentCall);
+        dialing = placeOutboundCall(toNumber, displayName);
+        const call = await withConnectTimeout(dialing, CONNECT_TIMEOUT_MS);
+        if (!isCurrentAttempt(attemptId)) {
+          // Given up on (hung up, or timed out) while the SDK was still
+          // dialing: a call nobody is waiting for any more.
+          recordCallEvent("dial_resolved_after_attempt_ended", idsOfCall(call));
+          void call.disconnect().catch(() => {});
+          return;
+        }
+        attachCallIds(traceId, idsOfCall(call));
+        recordCallEvent("dial_started", idsOfCall(call));
+        attachCallListeners(call);
       } catch (error) {
-        await releaseStrayCalls();
-        setState((prev) => ({
-          ...prev,
-          status: "failed",
-          error: error instanceof Error ? error.message : "Unable to place call",
-        }));
+        const timedOut = error instanceof ConnectTimeoutError;
+        recordCallEvent(timedOut ? "dial_timeout" : "dial_failed", {}, {
+          data: { message: error instanceof Error ? error.message : String(error) },
+        });
+        // A dial that outlived the timeout can still hand back a call later.
+        // Nobody is waiting for it any more, so end it the moment it appears
+        // rather than let it ring the customer behind a failed screen.
+        if (timedOut && dialing) {
+          void dialing.then((late) => late.disconnect()).catch(() => {});
+        }
+        if (!isCurrentAttempt(attemptId)) return;
+        attemptRef.current = null;
+        finishCallTrace({}, timedOut ? "dial_timeout" : "dial_failed");
+        await releaseStrayCalls(keepCurrentCall);
+        setState((prev) =>
+          prev.attemptId === attemptId
+            ? {
+                ...prev,
+                status: "failed",
+                error: error instanceof Error ? error.message : "Unable to place call",
+              }
+            : prev
+        );
       }
     },
-    [attachCallListeners]
+    [attachCallListeners, beginAttempt, keepCurrentCall]
   );
 
   /**
@@ -256,17 +452,17 @@ export function useCallManager() {
       ringEndsAt?: number | null;
     }) => {
       const ringEndsAt = incoming.ringEndsAt ?? Date.now() + RING_WINDOW_MS;
+      recordCallEvent(
+        "ring_notification_presented",
+        { callId: incoming.callId },
+        { direction: "inbound", data: { path: "queue", expired: ringEndsAt <= Date.now() } }
+      );
       setState((prev) => {
         // A second caller must not hijack the screen mid-call, and a repeat
         // notification for the call already showing must not reset it. The
         // terminal states are fair game: they linger for a few seconds after
         // a call ends, and a new call arriving in that window should ring.
-        const free =
-          prev.status === "idle" ||
-          prev.status === "disconnected" ||
-          prev.status === "failed" ||
-          prev.status === "voicemail";
-        if (!free) return prev;
+        if (!isFree(prev.status)) return prev;
         return {
           ...IDLE_STATE,
           // A notification tapped after the window closed announces a caller
@@ -303,45 +499,95 @@ export function useCallManager() {
   const presentInvite = useCallback(
     (incoming: IncomingInvite) => {
       const { invite } = incoming;
-
       // The launch sweep and the live event can both hand over the same
       // invite, as two different CallInvite objects. Wiring it twice would
-      // attach every call listener twice once it is answered.
+      // attach every call listener twice once it is answered — and an invite
+      // already being answered must not be presented again at all.
+      const sid = invite.getCallSid();
       const current = inviteRef.current;
-      if (current && current.getCallSid() === invite.getCallSid()) return;
+      if (current && current.getCallSid() === sid) return;
+      const answering = attemptRef.current?.invite;
+      if (answering && answering.getCallSid() === sid) return;
+
+      const ids = idsOfInvite(invite, incoming.callId);
+      recordCallEvent("invite_presented", ids, { direction: "inbound", data: { path: "direct" } });
+
+      // Hand the audio session back while the phone is still ringing, so it is
+      // free for CallKit to activate the moment the call is answered — from
+      // this app or from the system screen, which never passes through
+      // acceptIncoming. The decision is native and serialized with CallKit's
+      // callbacks (see releaseAudioSession): it never touches a session a
+      // call has claimed, whatever JS believes.
+      void releaseAudioSession().then((outcome) =>
+        recordCallEvent("audio_session_release", ids, { data: { outcome, at: "ring" } })
+      );
+
+      /** Whether this invite is the one being answered right now. */
+      const isAnswering = () => attemptRef.current?.invite === invite;
 
       // Cancelled is the device-side half of the server's leg sweep: the caller
       // hung up, their hold ran out, or a colleague picked up. Whichever it
-      // was, there is nothing left to answer.
+      // was, there is nothing left to answer — including an answer already
+      // under way, which ends now rather than when the connect timeout fires.
       invite.on(CallInvite.Event.Cancelled, () => {
+        recordCallEvent("invite_cancelled_event", ids);
+        // Accepted not fired yet (no Call wired): the answer is still starting.
+        if (isAnswering() && callRef.current === null) {
+          attemptRef.current = null;
+          inviteRef.current = null;
+          finishCallTrace(ids, "cancelled_during_answer");
+          setState((prev) =>
+            prev.status === "connecting"
+              ? {
+                  ...prev,
+                  status: "disconnected",
+                  error: "The caller hung up before the call connected.",
+                }
+              : prev
+          );
+          return;
+        }
         if (inviteRef.current !== invite) return;
         inviteRef.current = null;
+        finishCallTrace(ids, "cancelled");
         setState((prev) => (prev.status === "incoming" ? IDLE_STATE : prev));
       });
 
       // Accepted and Rejected fire for the native UI too, so answering from the
-      // CallKit screen lands here rather than only in acceptIncoming.
+      // CallKit screen lands here rather than only in acceptIncoming. This is
+      // the one place an answered invite's Call is wired: the event fires as
+      // the answer begins, while accept() only settles once the call has
+      // connected — too late to catch its first events.
       invite.on(CallInvite.Event.Accepted, (call) => {
+        recordCallEvent("invite_accepted_event", { ...ids, ...idsOfCall(call, incoming.callId) });
         inviteRef.current = null;
-        endedByUserRef.current = false;
-        setState((prev) => ({ ...prev, status: "connecting", direction: "inbound" }));
-        attachCallListeners(call);
+        if (!isAnswering()) {
+          // Answered from the lock screen or CallKit UI: no in-app attempt yet.
+          const attemptId = beginAttempt("inbound", invite, ids);
+          recordCallEvent("answer_requested", ids, { data: { source: "callkit" } });
+          setState((prev) => ({
+            ...prev,
+            status: "connecting",
+            direction: "inbound",
+            error: null,
+            attemptId,
+          }));
+        }
+        attachCallListeners(call, incoming.callId);
       });
 
       invite.on(CallInvite.Event.Rejected, () => {
+        recordCallEvent("invite_rejected_event", ids);
+        if (isAnswering()) attemptRef.current = null;
         if (inviteRef.current !== invite) return;
         inviteRef.current = null;
+        finishCallTrace(ids, "rejected");
         setState((prev) => (prev.status === "incoming" ? IDLE_STATE : prev));
       });
 
       setState((prev) => {
         // A second caller must not take the screen from a call in progress.
-        const free =
-          prev.status === "idle" ||
-          prev.status === "disconnected" ||
-          prev.status === "failed" ||
-          prev.status === "voicemail";
-        if (!free) return prev;
+        if (!isFree(prev.status)) return prev;
         inviteRef.current = invite;
         return {
           ...IDLE_STATE,
@@ -356,7 +602,7 @@ export function useCallManager() {
         };
       });
     },
-    [attachCallListeners]
+    [attachCallListeners, beginAttempt]
   );
 
   /**
@@ -369,9 +615,19 @@ export function useCallManager() {
    */
   const adoptActiveCall = useCallback(
     (call: Call) => {
+      const uuid = sdkUuidOf(call);
       const current = callRef.current;
-      if (current && (current === call || current.getSid() === call.getSid())) return;
-      endedByUserRef.current = false;
+      if (
+        current &&
+        (current === call ||
+          (uuid !== null && uuid === sdkUuidOf(current)) ||
+          (current.getSid() !== undefined && current.getSid() === call.getSid()))
+      ) {
+        return;
+      }
+      if (uuid !== null && wiredUuidsRef.current.has(uuid)) return;
+      recordCallEvent("adopted_active_call", idsOfCall(call), { direction: "inbound" });
+      attemptRef.current = null;
       attachCallListeners(call);
       setState({
         ...IDLE_STATE,
@@ -386,10 +642,6 @@ export function useCallManager() {
     [attachCallListeners]
   );
 
-  /**
-   * Answers by dialing into the queue the caller is holding in — there is no
-   * invite to accept. The server bridges the two legs.
-   */
   const acceptIncoming = useCallback(async () => {
     // A real invite is accepted, not dialed. This is also what keeps the old
     // CallKit collision away: accepting runs a CXAnswerCallAction, never the
@@ -397,20 +649,44 @@ export function useCallManager() {
     // leaving connect() hanging with no call ever reaching Twilio.
     const invite = inviteRef.current;
     if (invite) {
-      endedByUserRef.current = false;
-      setState((prev) => ({ ...prev, status: "connecting" }));
-      try {
-        const call = await invite.accept();
-        inviteRef.current = null;
-        attachCallListeners(call);
-      } catch (error) {
-        inviteRef.current = null;
-        setState((prev) => ({
-          ...prev,
-          status: "failed",
-          error: error instanceof Error ? error.message : "Unable to answer call",
-        }));
-      }
+      const ids = idsOfInvite(invite, state.pendingCallId);
+      const attemptId = beginAttempt("inbound", invite, ids);
+      recordCallEvent("answer_requested", ids, { data: { source: "app" } });
+      setState((prev) => ({ ...prev, status: "connecting", error: null, attemptId }));
+
+      // No audio-session release here. It already ran when the ring began,
+      // and nothing in the app can take the session back while a call exists
+      // (the patched expo-audio/expo-video stand down for any CallKit call).
+
+      // accept() is not awaited for the Call: the invite's Accepted event wires
+      // it (see presentInvite). It does always settle — the patched SDK keeps
+      // one completion per call and settles it on connect, failure, cancel,
+      // refusal, an end before connecting, or a provider reset — so this
+      // handler is the answer's failure path, not a dangling promise. The
+      // connect timeout below bounds the whole attempt regardless.
+      invite.accept().then(
+        () => recordCallEvent("invite_accept_resolved", ids),
+        (error: unknown) => {
+          recordCallEvent("invite_accept_rejected", ids, {
+            data: { message: error instanceof Error ? error.message : String(error) },
+          });
+          // Settled for an attempt that is already over (cancelled, timed
+          // out, hung up) or that has a Call whose own events now speak for it.
+          if (!isCurrentAttempt(attemptId) || callRef.current !== null) return;
+          attemptRef.current = null;
+          if (inviteRef.current === invite) inviteRef.current = null;
+          finishCallTrace(ids, "answer_failed");
+          setState((prev) =>
+            prev.attemptId === attemptId && prev.status === "connecting"
+              ? {
+                  ...prev,
+                  status: "failed",
+                  error: "This call couldn't be answered. The caller may have hung up.",
+                }
+              : prev
+          );
+        }
+      );
       return;
     }
 
@@ -422,37 +698,72 @@ export function useCallManager() {
       setState((prev) => ({ ...prev, status: "voicemail", error: null }));
       return;
     }
-    endedByUserRef.current = false;
-    setState((prev) => ({ ...prev, status: "connecting" }));
+    const traceId = beginCallTrace("inbound", { path: "queue" });
+    attachCallIds(traceId, { callId });
+    const attemptId = beginAttempt("inbound", null, { callId });
+    callRef.current = null;
+    setState((prev) => ({ ...prev, status: "connecting", error: null, attemptId }));
+    recordCallEvent("answer_requested", { callId }, { data: { source: "app", path: "queue" } });
+    let answering: Promise<Call> | null = null;
     try {
-      await releaseStrayCalls();
-      attachCallListeners(
-        await withConnectTimeout(
-          answerQueuedCall(callId, state.displayName ?? undefined),
-          CONNECT_TIMEOUT_MS
-        )
-      );
+      await releaseStrayCalls(keepCurrentCall);
+      answering = answerQueuedCall(callId, state.displayName ?? undefined);
+      const call = await withConnectTimeout(answering, CONNECT_TIMEOUT_MS);
+      if (!isCurrentAttempt(attemptId)) {
+        recordCallEvent("queue_answer_resolved_after_attempt_ended", idsOfCall(call, callId));
+        void call.disconnect().catch(() => {});
+        return;
+      }
+      attachCallIds(traceId, idsOfCall(call, callId));
+      recordCallEvent("queue_answer_started", idsOfCall(call, callId));
+      attachCallListeners(call, callId);
     } catch (error) {
+      const timedOut = error instanceof ConnectTimeoutError;
+      recordCallEvent(timedOut ? "queue_answer_timeout" : "queue_answer_failed", { callId }, {
+        data: { message: error instanceof Error ? error.message : String(error) },
+      });
+      // As in startCall: a leg that turns up after we gave up is ended, not
+      // left to bridge into a caller this screen has already written off.
+      if (timedOut && answering) {
+        void answering.then((late) => late.disconnect()).catch(() => {});
+      }
+      if (!isCurrentAttempt(attemptId)) return;
+      attemptRef.current = null;
+      finishCallTrace({ callId }, timedOut ? "answer_timeout" : "answer_failed");
       // Leaving the refused call in place would block the next answer too.
-      await releaseStrayCalls();
+      await releaseStrayCalls(keepCurrentCall);
       const rangOut = state.ringEndsAt !== null && Date.now() >= state.ringEndsAt;
-      setState((prev) =>
+      setState((prev) => {
+        if (prev.attemptId !== attemptId) return prev;
         // The window ran out mid-answer, so this isn't a call that broke — it
         // is a caller who left. Report the reason rather than a bare failure.
-        rangOut
+        return rangOut
           ? { ...prev, status: "voicemail", error: null }
           : {
               ...prev,
               status: "failed",
               error: error instanceof Error ? error.message : "Unable to answer call",
-            }
-      );
+            };
+      });
     }
-  }, [attachCallListeners, state.pendingCallId, state.displayName, state.ringEndsAt]);
+  }, [
+    attachCallListeners,
+    beginAttempt,
+    keepCurrentCall,
+    state.pendingCallId,
+    state.displayName,
+    state.ringEndsAt,
+  ]);
 
   const rejectIncoming = useCallback(async () => {
     const invite = inviteRef.current;
     const callId = state.pendingCallId;
+    recordCallEvent(
+      "decline_requested",
+      invite ? idsOfInvite(invite, callId) : { callId },
+      { data: { path: invite ? "direct" : "queue" } }
+    );
+    if (!invite && callId) finishCallTrace({ callId }, "declined");
     inviteRef.current = null;
     setState(IDLE_STATE);
 
@@ -483,33 +794,124 @@ export function useCallManager() {
   // A connect that never came to anything: no Ringing, no Connected, no
   // Disconnected. Tear down whatever the SDK handed back and say so, rather
   // than leaving an inert screen over the app.
+  //
+  // Bounded on purpose. An answered call that never connects is still a
+  // failure the person holding the phone needs to hear about, with the CallKit
+  // call ended so the next one isn't refused — an indefinite "connecting"
+  // would trade one stuck screen for another.
+  //
+  // Scoped to one attempt: the timer belongs to the attempt that was
+  // connecting when it started, and on firing it only ever ends that
+  // attempt's own call (by uuid) or invite. A newer attempt, or a call that
+  // connected in the meantime, is left alone.
+  const connectingAttemptId = state.status === "connecting" ? state.attemptId : 0;
   useEffect(() => {
-    if (state.status !== "connecting") return;
+    if (connectingAttemptId === 0) return;
+    const attemptId = connectingAttemptId;
+
+    // While waiting, keep the diagnostics current: native milestones (the
+    // answer fulfilled, the audio session activating) and the audio health
+    // that depends on how long those are taking.
+    const poll = setInterval(() => {
+      void drainNativeDiagnostics().then(() => refreshAudioHealth(callIdsRef.current));
+    }, STATS_FAST_INTERVAL_MS);
+
     const timer = setTimeout(() => {
-      const call = callRef.current;
-      callRef.current = null;
-      // The Disconnected this disconnect() provokes must not overwrite the
-      // failure below with the quieter "call ended".
-      endedByUserRef.current = true;
+      const attempt = attemptRef.current;
+      if (!attempt || attempt.id !== attemptId) return;
+      const current = callRef.current;
+      const call =
+        current && (attempt.uuid === null || sdkUuidOf(current) === attempt.uuid) ? current : null;
+      const ids = call ? idsOfCall(call, attempt.ids.callId) : attempt.ids;
+      recordCallEvent("connect_timeout", ids, {
+        data: {
+          waitedMs: CONNECT_SILENCE_TIMEOUT_MS,
+          attemptId,
+          direction: attempt.direction,
+          hadCall: call !== null,
+          answerPending: attempt.invite !== null && call === null,
+          audio: audioHealthFor(ids),
+        },
+      });
+      // Drop it from the screen first, so the Disconnected that the
+      // disconnect provokes reads as stale rather than as "call ended".
+      attemptRef.current = null;
+      if (call) callRef.current = null;
       void (async () => {
         try {
-          await call?.disconnect();
+          if (call) {
+            await call.disconnect();
+          } else if (attempt.invite) {
+            // Answered, but the SDK never produced a call: ending the invite
+            // ends the CallKit call that the answer left open.
+            await attempt.invite.reject();
+          }
+        } catch {
+          // Already gone.
         } finally {
-          await releaseStrayCalls();
+          // Sweep leftovers only if no newer attempt has started meanwhile.
+          if (attemptRef.current === null) await releaseStrayCalls(keepCurrentCall);
+          finishCallTrace(ids, "connect_timeout");
         }
       })();
       setState((prev) =>
-        prev.status === "connecting"
+        prev.attemptId === attemptId && prev.status === "connecting"
           ? {
               ...prev,
               status: "failed",
-              error: "The call couldn't be connected. Please try again.",
+              error:
+                attempt.direction === "inbound"
+                  ? TIMEOUT_MESSAGES.inbound
+                  : TIMEOUT_MESSAGES.outbound,
             }
           : prev
       );
     }, CONNECT_SILENCE_TIMEOUT_MS);
-    return () => clearTimeout(timer);
-  }, [state.status]);
+    return () => {
+      clearTimeout(timer);
+      clearInterval(poll);
+    };
+  }, [connectingAttemptId, keepCurrentCall]);
+
+  // Media statistics for a connected call: whether packets actually flow each
+  // way, which is what tells a working call from a silent one. Diagnostics
+  // only for now — the screen still keys off the call's lifecycle alone.
+  const inCall = state.status === "connected" || state.status === "reconnecting";
+  useEffect(() => {
+    if (!inCall) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const startedAt = Date.now();
+
+    const tick = async () => {
+      const call = callRef.current;
+      if (cancelled || !call) return;
+      const ids = idsOfCall(call, callIdsRef.current.callId);
+      try {
+        const report = await call.getStats();
+        if (cancelled) return;
+        recordMediaSample(ids, sampleFromStatsReport(report, Date.now()));
+      } catch (error) {
+        // Recorded as a gap, so missing statistics read as "unknown", never
+        // as media that stopped.
+        recordStatsUnavailable(ids, error instanceof Error ? error.message : String(error));
+      }
+      await drainNativeDiagnostics();
+      refreshAudioHealth(callIdsRef.current);
+      if (cancelled) return;
+      const elapsed = Date.now() - startedAt;
+      timer = setTimeout(
+        () => void tick(),
+        elapsed < STATS_FAST_PERIOD_MS ? STATS_FAST_INTERVAL_MS : STATS_SLOW_INTERVAL_MS
+      );
+    };
+
+    timer = setTimeout(() => void tick(), 1_000);
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, [inCall]);
 
   // Only failures reach these states now, and they clear themselves rather
   // than leaving the overlay pinned over the app waiting to be dismissed.
@@ -522,7 +924,7 @@ export function useCallManager() {
       return;
     }
     const timer = setTimeout(
-      () => setState(IDLE_STATE),
+      () => setState((prev) => (isFree(prev.status) && prev.status !== "idle" ? IDLE_STATE : prev)),
       state.status === "voicemail" ? VOICEMAIL_DISMISS_DELAY_MS : DISMISS_DELAY_MS
     );
     return () => clearTimeout(timer);
@@ -556,17 +958,30 @@ export function useCallManager() {
    */
   const hangUp = useCallback(async () => {
     const call = callRef.current;
+    const attempt = attemptRef.current;
+    const ids = call ? idsOfCall(call, callIdsRef.current.callId) : callIdsRef.current;
+    recordCallEvent("hangup_requested", ids, {
+      data: { hadCall: call !== null, answerPending: attempt?.invite != null && call === null },
+    });
+    if (!call) finishCallTrace(ids, "hangup_without_call");
+    // Off the screen first: the Disconnected that follows is then stale and
+    // announces nothing.
     callRef.current = null;
     inviteRef.current = null;
-    endedByUserRef.current = true;
+    attemptRef.current = null;
     setState(IDLE_STATE);
     try {
-      if (call) await call.disconnect();
+      if (call) {
+        await call.disconnect();
+      } else if (attempt?.invite) {
+        // Ended while the answer was still starting: end the CallKit call.
+        await attempt.invite.reject().catch(() => {});
+      }
     } finally {
       // Covers the wedged case, where CallKit holds a call the JS never saw.
-      await releaseStrayCalls();
+      await releaseStrayCalls(keepCurrentCall);
     }
-  }, []);
+  }, [keepCurrentCall]);
 
   const toggleMute = useCallback(async () => {
     const call = callRef.current;
@@ -632,6 +1047,7 @@ export function useCallManager() {
   const reset = useCallback(() => {
     callRef.current = null;
     inviteRef.current = null;
+    attemptRef.current = null;
     setState(IDLE_STATE);
   }, []);
 

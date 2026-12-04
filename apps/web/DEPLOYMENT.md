@@ -343,7 +343,7 @@ DATABASE_URL="..." DIRECT_URL="..." npm run db:push
 DATABASE_URL="..." ADMIN_EMAIL=... ADMIN_PASSWORD=... STAGING_TEST_EMAIL=... npm run db:seed:staging
 ```
 
-Preview builds run `npm run db:check-isolation` (via `prisma migrate deploy`) when `PRODUCTION_SUPABASE_PROJECT_REF` is set on Preview.
+Every non-production Vercel build runs `npm run db:check-isolation` (via `prisma migrate deploy`). It fails closed: the build stops unless `PRODUCTION_SUPABASE_PROJECT_REF`, `DATABASE_URL` and `DIRECT_URL` are all set and neither URL uses the production ref.
 
 `db:seed:staging` creates templates, services, a demo customer/job. Preview deploys block customer notifications via env guards.
 

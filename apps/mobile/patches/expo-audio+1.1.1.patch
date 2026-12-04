@@ -1,0 +1,137 @@
+diff --git a/node_modules/expo-audio/ios/AudioModule.swift b/node_modules/expo-audio/ios/AudioModule.swift
+index 938f985..03e9861 100644
+--- a/node_modules/expo-audio/ios/AudioModule.swift
++++ b/node_modules/expo-audio/ios/AudioModule.swift
+@@ -1,4 +1,25 @@
+ import ExpoModulesCore
++import CallKit
++
++// PATCH (bikeops): the app's VoIP calls go through CallKit, and while a call
++// exists — ringing, being answered, or live — the shared AVAudioSession is
++// CallKit's to activate and Twilio's to configure. Any activation,
++// deactivation or category change from this module in that window can delay
++// or swallow provider(_:didActivate:), the only place call audio is turned on,
++// or cut a live call's microphone. JS-side call state can lag the native
++// truth (a lock-screen answer happens with JS asleep), so the check is
++// CallKit's own list of calls, which covers cellular calls too.
++private let bikeopsCallObserver = CXCallObserver()
++
++func bikeopsPhoneCallOwnsAudioSession() -> Bool {
++  return bikeopsCallObserver.calls.contains { !$0.hasEnded }
++}
++
++internal final class BikeOpsCallOwnsAudioSessionException: Exception {
++  override var reason: String {
++    "A phone call is using the audio session"
++  }
++}
+ 
+ public class AudioModule: Module {
+   private var sessionIsActive = true
+@@ -9,6 +30,9 @@ public class AudioModule: Module {
+   private var shouldPlayInBackground = false
+   private var interruptionMode: InterruptionMode = .mixWithOthers
+   private var interruptedPlayers = Set<String>()
++  // PATCH (bikeops): whether an interruption paused a recording, so its end
++  // knows there is something of ours to bring back.
++  private var interruptedRecording = false
+   private var playerVolumes = [String: Float]()
+   private var allowsRecording = false
+   private var allowsBackgroundRecording = false
+@@ -28,10 +52,16 @@ public class AudioModule: Module {
+     }
+ 
+     AsyncFunction("setAudioModeAsync") { (mode: AudioMode) in
++      guard !bikeopsPhoneCallOwnsAudioSession() else {
++        throw BikeOpsCallOwnsAudioSessionException()
++      }
+       try setAudioMode(mode: mode)
+     }
+ 
+     AsyncFunction("setIsAudioActiveAsync") { (isActive: Bool)  in
++      guard !bikeopsPhoneCallOwnsAudioSession() else {
++        throw BikeOpsCallOwnsAudioSessionException()
++      }
+       try setIsAudioActive(isActive)
+     }
+ 
+@@ -383,6 +413,7 @@ public class AudioModule: Module {
+   private func handleInterruptionBegan() {
+     interruptedPlayers.removeAll()
+     playerVolumes.removeAll()
++    interruptedRecording = false
+ 
+     registry.allPlayers.values.forEach { player in
+       if player.isPlaying {
+@@ -400,6 +431,7 @@ public class AudioModule: Module {
+ #if os(iOS)
+     registry.allRecorders.values.forEach { recorder in
+       if recorder.isRecording {
++        interruptedRecording = true
+         recorder.pauseRecording()
+       }
+     }
+@@ -407,6 +439,27 @@ public class AudioModule: Module {
+   }
+ 
+   private func handleInterruptionEnded(with options: AVAudioSession.InterruptionOptions) {
++    // PATCH (bikeops): upstream reactivates the shared audio session on every
++    // interruption that ends, whether or not this module had anything playing
++    // or recording. The observer is installed as soon as the module loads, so
++    // in an app with a CallKit VoIP call it fires around every call — CallKit's
++    // own activations and deactivations are interruptions to the app's prior
++    // session — and the app ends up activating the session behind CallKit's
++    // back. Apple's guidance is that only CallKit activates the session during
++    // a call; doing it ourselves can delay or swallow
++    // provider(_:didActivate:), which is the only place Twilio turns call
++    // audio on. Only reactivate when this module paused something.
++    let hadInterruptedAudio = !interruptedPlayers.isEmpty || interruptedRecording
++    interruptedRecording = false
++    guard hadInterruptedAudio else {
++      return
++    }
++    // Even with something of ours paused: if the interruption was a call that
++    // is still ringing, being answered or live, the session is CallKit's.
++    guard !bikeopsPhoneCallOwnsAudioSession() else {
++      interruptedPlayers.removeAll()
++      return
++    }
+     do {
+       try AVAudioSession.sharedInstance().setActive(true)
+       if options.contains(.shouldResume) {
+@@ -582,6 +635,9 @@ public class AudioModule: Module {
+   }
+ 
+   private func activateSession() throws {
++    guard !bikeopsPhoneCallOwnsAudioSession() else {
++      throw BikeOpsCallOwnsAudioSessionException()
++    }
+     try AVAudioSession.sharedInstance().setActive(true)
+   }
+ 
+@@ -592,7 +648,8 @@ public class AudioModule: Module {
+         return
+       }
+       let hasActivePlayers = self.registry.allPlayers.values.contains { $0.isPlaying }
+-      if !hasActivePlayers {
++      // A player that stops as a call starts must not deactivate the call's session.
++      if !hasActivePlayers && !bikeopsPhoneCallOwnsAudioSession() {
+         do {
+           try AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
+         } catch {
+diff --git a/node_modules/expo-audio/ios/AudioRecorder.swift b/node_modules/expo-audio/ios/AudioRecorder.swift
+index 9e5e7f9..cfe22df 100644
+--- a/node_modules/expo-audio/ios/AudioRecorder.swift
++++ b/node_modules/expo-audio/ios/AudioRecorder.swift
+@@ -70,6 +70,11 @@ class AudioRecorder: SharedRef<AVAudioRecorder>, RecordingResultHandler {
+       ref.stop()
+     }
+     resetDurationTracking()
++    // PATCH (bikeops): see bikeopsPhoneCallOwnsAudioSession in AudioModule.swift.
++    guard !bikeopsPhoneCallOwnsAudioSession() else {
++      currentState = .error
++      throw AudioRecordingException("A phone call is using the audio session")
++    }
+     let session = AVAudioSession.sharedInstance()
+     do {
+       try session.setCategory(.playAndRecord, mode: .default, options: sessionOptions)

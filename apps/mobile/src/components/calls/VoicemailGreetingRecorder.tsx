@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { View, Text, TouchableOpacity, StyleSheet, ActivityIndicator, Alert } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import {
@@ -14,6 +14,7 @@ import { colors, spacing, fontSize, borderRadius } from "@/lib/theme";
 import { useTheme } from "@/lib/ThemeContext";
 import { ApiError, resolveUrl } from "@/lib/api";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { useCallInProgress } from "@/lib/CallContext";
 import {
   GREETING_RECORDING_OPTIONS,
   MAX_GREETING_SECONDS,
@@ -34,9 +35,16 @@ export const greetingQueryKey = ["voicemail-greeting"] as const;
  * be previewed, and only reaches the server on Save. Tapping Record on a held
  * take discards it and starts over, which is the overwrite the shop expects
  * rather than accumulating drafts.
+ *
+ * Everything here reconfigures the shared audio session, which a call needs
+ * for itself: while one is ringing, being placed or live, recording and
+ * playback are off, and a recording in progress is stopped (and kept).
  */
 export function VoicemailGreetingRecorder() {
   const { theme } = useTheme();
+  const callInProgress = useCallInProgress();
+  const callInProgressRef = useRef(callInProgress);
+  callInProgressRef.current = callInProgress;
   const queryClient = useQueryClient();
   const recorder = useAudioRecorder(GREETING_RECORDING_OPTIONS);
   const recorderState = useAudioRecorderState(recorder, 250);
@@ -77,7 +85,12 @@ export function VoicemailGreetingRecorder() {
     }
   }, [recorderState.isRecording, elapsed, stopRecording]);
 
+  useEffect(() => {
+    if (callInProgress && recorderState.isRecording) void stopRecording();
+  }, [callInProgress, recorderState.isRecording, stopRecording]);
+
   const startRecording = async () => {
+    if (callInProgressRef.current) return;
     setError(null);
     try {
       const permission = await requestRecordingPermissionsAsync();
@@ -118,7 +131,9 @@ export function VoicemailGreetingRecorder() {
     setError(null);
     try {
       await uploadVoicemailGreeting(pendingUri);
-      await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
+      if (!callInProgressRef.current) {
+        await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
+      }
       setPendingUri(null);
       setPendingSeconds(0);
       await queryClient.invalidateQueries({ queryKey: greetingQueryKey });
@@ -201,7 +216,11 @@ export function VoicemailGreetingRecorder() {
                 : "Callers hear a default message. Record one to use your own voice."}
           </Text>
 
-          {pendingUri ? (
+          {callInProgress ? (
+            <Text style={[styles.body, { color: theme.textMuted }]}>
+              Recording and playback are off while you&apos;re on a call.
+            </Text>
+          ) : pendingUri ? (
             <PreviewPlayer uri={pendingUri} />
           ) : savedUrl ? (
             <SavedGreetingPlayer url={savedUrl} />
@@ -210,10 +229,11 @@ export function VoicemailGreetingRecorder() {
           <View style={styles.buttonRow}>
             <TouchableOpacity
               onPress={handleRecordPress}
-              disabled={isSaving}
+              disabled={isSaving || (callInProgress && !recorderState.isRecording)}
               style={[
                 styles.button,
                 {
+                  opacity: callInProgress && !recorderState.isRecording ? 0.5 : 1,
                   backgroundColor: recorderState.isRecording
                     ? colors.red[600]
                     : colors.slate[700],

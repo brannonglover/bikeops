@@ -52,6 +52,7 @@ model Shop {
   conversations               Conversation[]
   messages                    Message[]
   calls                       Call[]
+  callTraces                  CallTrace[]
   messageReactions            MessageReaction[]
   chatReminders               ChatReminderEmail[]
   messageAttachments          MessageAttachment[]
@@ -1402,4 +1403,57 @@ model RentalActivity {
   createdAt DateTime @default(now())
 
   @@index([shopId, createdAt])
+}
+
+/// One device's view of one call, uploaded by the mobile app: the ordered
+/// lifecycle events from JS and from the native CallKit/Twilio layer, with the
+/// audio health the device concluded. This is the record that answers "the
+/// call connected, so why was there no audio?" — and, with the Twilio CallSids
+/// alongside, ties the device's story to the server's webhook logs.
+///
+/// kind "device" rows hold session-wide native events (pushes, provider
+/// resets) that arrived with no call to attach them to.
+model CallTrace {
+  id                  String    @id @default(cuid())
+  shopId              String
+  shop                Shop      @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  /// The staff user whose phone sent it.
+  userId              String
+  /// Generated on the device; unique per shop so a re-sent batch is an upsert.
+  traceId             String
+  kind                String
+  direction           String?
+  platform            String
+  osVersion           String?
+  appVersion          String?
+  /// Our Call row, when the device knew it. Not a foreign key: a trace may
+  /// arrive before the call row exists, or outlive its deletion.
+  callId              String?
+  /// Whatever CallSid the device saw (for inbound, the staff leg's).
+  callSid             String?
+  /// Resolved from the Call row at upload, for joining against webhook logs.
+  twilioParentCallSid String?
+  twilioChildCallSid  String?
+  callkitUuid         String?
+  startedAt           DateTime
+  endedAt             DateTime?
+  endReason           String?
+  finalAudioHealth    String?
+  finalAudioReason    String?
+  /// The worst audio health seen during the call. "verified" means packets
+  /// moved both ways — evidence the media path worked, not proof of audibility.
+  worstAudioHealth    String?
+  worstAudioReason    String?
+  /// Per direction at the end: flowing, stalled, or unknown (no statistics).
+  inboundMedia        String?
+  outboundMedia       String?
+  eventCount          Int
+  events              Json
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  @@unique([shopId, traceId])
+  @@index([shopId, startedAt])
+  @@index([shopId, callId])
+  @@index([shopId, callSid])
 }

@@ -1,0 +1,38 @@
+diff --git a/node_modules/expo-video/ios/VideoManager.swift b/node_modules/expo-video/ios/VideoManager.swift
+index 8ef093e..fd1534b 100644
+--- a/node_modules/expo-video/ios/VideoManager.swift
++++ b/node_modules/expo-video/ios/VideoManager.swift
+@@ -1,9 +1,15 @@
+ // Copyright 2024-present 650 Industries. All rights reserved.
+ 
+ import AVKit
++import CallKit
+ import Foundation
+ import ExpoModulesCore
+ 
++// PATCH (bikeops): CallKit's own list of calls, which includes one that is
++// still ringing or being answered — before Twilio has configured the session
++// as .voiceChat, so the category check alone can't see it.
++private let bikeopsCallObserver = CXCallObserver()
++
+ /**
+  * Helper class used to keep track of all existing VideoViews and VideoPlayers and manage their lifecycle
+  */
+@@ -72,6 +78,17 @@ class VideoManager {
+ 
+   private func setAudioSession() {
+     let audioSession = AVAudioSession.sharedInstance()
++    // BikeOps: while a call exists (ringing, being answered or live) the
++    // session is CallKit's to activate and Twilio's to configure, as
++    // .playAndRecord/.voiceChat. Moving it to .playback here would cut the
++    // microphone and route call audio wrongly, and activating it can swallow
++    // CallKit's activation. Any player change - even pausing or muting one -
++    // lands here, and this is the only place this library touches the session.
++    let callExists = bikeopsCallObserver.calls.contains { !$0.hasEnded }
++    if callExists || (audioSession.category == .playAndRecord && audioSession.mode == .voiceChat) {
++      log.warn("[BikeOpsCall] expo-video left the audio session alone: a voice call owns it")
++      return
++    }
+     let audioMixingMode = findAudioMixingMode()
+     var audioSessionCategoryOptions: AVAudioSession.CategoryOptions = audioSession.categoryOptions
+ 
