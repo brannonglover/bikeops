@@ -29,6 +29,7 @@ import {
   registerForIncomingCalls,
   unregisterForIncomingCalls,
 } from "@/lib/voice";
+import { flushCallDiagnostics, persistCallDiagnostics } from "@/lib/call-diagnostics";
 import { useTheme } from "@/lib/ThemeContext";
 import { formatPhoneNumber } from "@/lib/format";
 import { CallScreen } from "@/components/calls/CallScreen";
@@ -92,6 +93,16 @@ export function useCall(): CallContextValue {
   const ctx = useContext(CallContext);
   if (!ctx) throw new Error("useCall must be used within a CallProvider");
   return ctx;
+}
+
+/**
+ * Whether a call is ringing, being placed, or live — false outside a
+ * CallProvider (customer screens). Media that would touch the audio session
+ * keys off this: while it's true, the session belongs to the call.
+ */
+export function useCallInProgress(): boolean {
+  const ctx = useContext(CallContext);
+  return ctx !== null && ctx.state.status !== "idle";
 }
 
 /**
@@ -645,6 +656,21 @@ export function CallProvider({ children }: { children: ReactNode }) {
     });
     return () => sub.remove();
   }, []);
+
+  // Call traces upload in batches: on sign-in, and each time the app comes
+  // back to the foreground — which is when calls answered from the lock
+  // screen, and the native events that went with them, are first visible.
+  useEffect(() => {
+    if (staffUserId === null) return;
+    void flushCallDiagnostics();
+    const sub = AppState.addEventListener("change", (next) => {
+      if (next === "active") void flushCallDiagnostics();
+      // Leaving the foreground is the last reliable moment before iOS may
+      // suspend or kill the app: write unfinished traces to disk.
+      else if (next === "background") void persistCallDiagnostics();
+    });
+    return () => sub.remove();
+  }, [staffUserId]);
 
   const value: CallContextValue = {
     state,

@@ -33,6 +33,11 @@ import type { Call } from "@/lib/types";
  * refused every later CXStartCallAction, and connect() hung without resolving
  * or rejecting. Outbound calls and answered inbound ones both died, for the
  * rest of the app's life, after a single tap of play. See audioMixingMode.
+ *
+ * Mixing fixed that, but not the rest: whenever a player is created or starts
+ * or stops, expo-video resets the whole app's audio session to playback-only
+ * (no microphone). Mid-call that silences the call, so the player is unmounted
+ * for as long as a call exists — see VoicemailPlayer.
  */
 
 const SCRUB_HIT_HEIGHT = 28;
@@ -54,6 +59,63 @@ export function VoicemailPanel({
   onAddCustomer,
 }: VoicemailPanelProps) {
   const { theme } = useTheme();
+  // Any call state but idle — ringing included — counts, so a voicemail that
+  // is playing when the phone starts to ring is torn down before answering.
+  const { state: callState } = useCall();
+  const callActive = callState.status !== "idle";
+  const transcript = voicemailTranscript(call);
+
+  return (
+    <View
+      style={[
+        styles.panel,
+        { backgroundColor: theme.surface, borderTopColor: theme.surfaceBorderSubtle },
+      ]}
+    >
+      {callActive ? (
+        // Unmounted, not paused: an expo-video player rewrites the app-wide
+        // audio session to playback-only whenever it is created or changes
+        // state, which mid-call takes the microphone and earpiece away from
+        // the Twilio call. See the note at the top of this file.
+        <Text style={[styles.transcriptMeta, { color: theme.textMuted }]}>
+          Voicemail playback is off while you&apos;re on a call.
+        </Text>
+      ) : (
+        <VoicemailPlayer call={call} />
+      )}
+
+      <TranscriptBlock transcript={transcript} />
+
+      <View style={styles.actionRow}>
+        <PanelAction icon="call" label="Call back" onPress={onCallBack} tint={colors.emerald[600]} />
+        {/* Message works for strangers too — the thread is created on demand —
+            so it is no longer traded away for the add-customer action. */}
+        <PanelAction
+          icon="chatbubble-ellipses"
+          label="Message"
+          onPress={onMessage}
+          tint={colors.slate[500]}
+        />
+        {onAddCustomer ? (
+          <PanelAction
+            icon="person-add"
+            label="Add customer"
+            onPress={onAddCustomer}
+            tint={colors.amber[600]}
+          />
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+/**
+ * The play/scrub row. Its own component so the expo-video player behind it
+ * exists only while it is mounted, and VoicemailPanel mounts it only while no
+ * call is in progress.
+ */
+function VoicemailPlayer({ call }: { call: Call }) {
+  const { theme } = useTheme();
   const [sourceFailed, setSourceFailed] = useState(false);
   const [position, setPosition] = useState(0);
   const [scrubPosition, setScrubPosition] = useState<number | null>(null);
@@ -71,16 +133,6 @@ export function VoicemailPanel({
     // thing in this app that genuinely needs it.
     p.audioMixingMode = "mixWithOthers";
   });
-
-  // Mixing is right for the session and wrong for the ear: a voicemail that
-  // carried on playing underneath would now be audible during the call rather
-  // than interrupted by it. Stop at the moment a call exists, whoever started
-  // it — answering an inbound one is as much a call as dialing out.
-  const { state: callState } = useCall();
-  const callActive = callState.status !== "idle";
-  useEffect(() => {
-    if (callActive && player.playing) player.pause();
-  }, [callActive, player]);
 
   /**
    * Twilio reports RecordingDuration in whole seconds, so a 2.6s message
@@ -232,15 +284,9 @@ export function VoicemailPanel({
 
   const shown = scrubPosition ?? position;
   const progress = duration > 0 ? Math.min(shown / duration, 1) : 0;
-  const transcript = voicemailTranscript(call);
 
   return (
-    <View
-      style={[
-        styles.panel,
-        { backgroundColor: theme.surface, borderTopColor: theme.surfaceBorderSubtle },
-      ]}
-    >
+    <>
       <View style={styles.playerRow}>
         <TouchableOpacity
           onPress={togglePlayback}
@@ -315,29 +361,7 @@ export function VoicemailPanel({
           Couldn&apos;t load this voicemail.
         </Text>
       ) : null}
-
-      <TranscriptBlock transcript={transcript} />
-
-      <View style={styles.actionRow}>
-        <PanelAction icon="call" label="Call back" onPress={onCallBack} tint={colors.emerald[600]} />
-        {/* Message works for strangers too — the thread is created on demand —
-            so it is no longer traded away for the add-customer action. */}
-        <PanelAction
-          icon="chatbubble-ellipses"
-          label="Message"
-          onPress={onMessage}
-          tint={colors.slate[500]}
-        />
-        {onAddCustomer ? (
-          <PanelAction
-            icon="person-add"
-            label="Add customer"
-            onPress={onAddCustomer}
-            tint={colors.amber[600]}
-          />
-        ) : null}
-      </View>
-    </View>
+    </>
   );
 }
 

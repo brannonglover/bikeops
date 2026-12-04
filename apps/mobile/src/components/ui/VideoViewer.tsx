@@ -10,6 +10,7 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { useVideoPlayer, VideoView } from "expo-video";
 import { colors, spacing } from "@/lib/theme";
+import { useCallInProgress } from "@/lib/CallContext";
 
 const { width: SCREEN_W, height: SCREEN_H } = Dimensions.get("window");
 
@@ -18,21 +19,24 @@ interface VideoViewerProps {
   onClose: () => void;
 }
 
+/**
+ * The player is only created while a video is open and no call is in
+ * progress. An expo-video player reconfigures the shared audio session as it
+ * plays, pauses or mutes — to .playback, which cuts a call's microphone — so
+ * none may exist while a call owns the session. A call that starts while a
+ * video is open closes it.
+ */
 export function VideoViewer({ uri, onClose }: VideoViewerProps) {
-  const player = useVideoPlayer(uri, (p) => {
-    p.loop = false;
-  });
+  const callInProgress = useCallInProgress();
+  const open = !!uri && !callInProgress;
 
   useEffect(() => {
-    if (!uri) return;
-    void player.replaceAsync(uri).then(() => {
-      player.play();
-    });
-  }, [uri, player]);
+    if (uri && callInProgress) onClose();
+  }, [uri, callInProgress, onClose]);
 
   return (
     <Modal
-      visible={!!uri}
+      visible={open}
       transparent
       animationType="fade"
       statusBarTranslucent
@@ -47,17 +51,26 @@ export function VideoViewer({ uri, onClose }: VideoViewerProps) {
         >
           <Ionicons name="close" size={28} color={colors.white} />
         </TouchableOpacity>
-        {uri ? (
-          <VideoView
-            player={player}
-            style={styles.video}
-            allowsFullscreen
-            nativeControls
-            contentFit="contain"
-          />
-        ) : null}
+        {open && uri ? <VideoPlayback uri={uri} /> : null}
       </View>
     </Modal>
+  );
+}
+
+function VideoPlayback({ uri }: { uri: string }) {
+  const player = useVideoPlayer(uri, (p) => {
+    p.loop = false;
+    p.play();
+  });
+
+  return (
+    <VideoView
+      player={player}
+      style={styles.video}
+      allowsFullscreen
+      nativeControls
+      contentFit="contain"
+    />
   );
 }
 
