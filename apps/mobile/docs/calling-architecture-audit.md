@@ -271,6 +271,20 @@ Built in Phase 0, kept and moved into the engine in Phase 2:
 - Server: one `[voice] webhook` JSON line per authenticated voice webhook (route, CallSid, ParentCallSid, statuses, queue result and time) and one `[voice] routing` line for each inbound routing decision (AI agent, direct ring, or queue and why).
 - Together they give one timeline per call: webhook received → push sent → push received → reported → answer requested → fulfilled → session activated → audio device on → connected → media verified → ended.
 
+**Upload incident, 2026-12-04 (fixed server-side)**
+- **What happened:** no trace reached the server after the Phase 0 deploy. The app always includes a "device" trace, for events that belong to no call, with `direction: "unknown"`. The server accepted only `inbound` or `outbound`, so it refused every batch with 400. The app kept the traces on the phone and retried on every foreground, and the refusals were never logged.
+- **Fix:** the server now accepts `unknown` and stores it as null. Device traces are never linked to a call. A trace keeps its first kind and owner: a device trace can't replace a call trace, or the reverse. Every refused upload logs `[voice] device_trace_rejected` with the reason, the status and the trace count, but no field values. Rules and tests: `apps/web/src/lib/call-trace-upload.ts` and `call-trace-upload.test.ts`.
+- **No app change was needed.** Traces saved on the phone upload the next time the app comes to the foreground.
+
+**Follow-up: per-trace acknowledgements (not built)**
+- **Today, uploads are all or nothing.** One invalid trace makes the server refuse the whole request with 400. The app then keeps every trace in that batch and sends the same batch again. A malformed trace can therefore block valid ones indefinitely, until the oldest are trimmed at 60 pending traces.
+- **Constraint for the fix:** the current app deletes every trace in a request once the request returns 2xx. The server must therefore never answer 2xx for a trace it did not store. Partial success inside a 2xx response would make today's app delete traces that were never saved. The only exceptions are the owner and kind conflicts, which no retry could fix.
+- **Proposed design:**
+  - The server validates each trace separately. It answers 200 with `{ accepted: [traceId…], rejected: [{ traceId, reason }] }`, and only when the app has said it understands that response, for example with a request header such as `X-Trace-Ack: 1`.
+  - A new app version sends the header. It deletes accepted traces, drops rejected ones after logging them, and keeps the rest.
+  - Old apps don't send the header and keep today's all-or-nothing behaviour.
+  - This needs a mobile build, so it waits for the next app release.
+
 ---
 
 ## 6. Phased plan
@@ -336,7 +350,7 @@ Still uncommitted and not compiled. This supersedes the bullets above where they
 - The endpoint is shop-scoped: the call ID is kept only if it belongs to the shop, and a trace another user already owns is not overwritten.
 
 **Routing (unchanged)**
-- Runtime logs show no queue-path ring push in 4 days, and the "accept" behaviour described only happens on direct ring. BBM is therefore very likely on direct ring already. Not confirmed; the `[voice] routing` log will confirm it after deploy.
+- Runtime logs show no queue-path ring push in 4 days, and the "accept" behaviour described only happens on direct ring. BBM is therefore very likely on direct ring already. Confirmed on 2026-12-04: the first call after deploy logged `path: "direct_ring"`.
 
 **PushKit (still deferred, conditionally)**
 - The completion is called right after a synchronous notification whose handler may report the call asynchronously. Safe to defer only if traces show `invite_received` before `voip_push_completion_called` for each call and Console shows no "never posted an incoming call" kill. Either one failing makes it a Phase 0 blocker; the fix is to hold the completion until `reportNewIncomingCall` completes.
@@ -427,23 +441,21 @@ Branch `calls/phase-0-stabilize`. Nothing is pushed or deployed.
 | Native patches | Revert commit `1211e7a`. | The JS in `a48a09d` falls back when the native methods are missing: the release returns `unavailable` and the diagnostics drain is a no-op. |
 | Routing | No change was made. | The queue and direct-ring paths both remain. `voiceNativeRingEnabled` is untouched. |
 
-**BBM routing: still unconfirmed**
-- `voiceNativeRingEnabled` lives in `AppSettings`. It defaults to false, and no screen shows it.
-- The production logs available here can't show which path a call took until the `[voice] routing` line is deployed.
-- **To confirm on the first test call after deploy:** search the Vercel runtime logs for `[voice] routing` at the time of the call. The `path` field gives the answer:
-  - `direct_ring`;
-  - `queue` with reason `direct_ring_disabled`, meaning the setting is off;
-  - `queue` with reason `direct_ring_unavailable`, meaning the setting is on but no device was registered.
-- **Alternative before deploy:** while signed in to the web app as BBM staff, open `https://bbm.bikeops.co/api/settings/app-features` and read `voiceNativeRingEnabled`.
+**BBM routing: confirmed direct ring (2026-12-04)**
+- The first inbound call after the Phase 0 deploy logged `[voice] routing` with `path: "direct_ring"` for `shop_default` (BBM), CallSid `CA575a…ab8b`, at 20:19:32 UTC. `voiceNativeRingEnabled` is already on for BBM. No setting was changed.
+- **What this means for the bug:** BBM's late or missing audio happened on the direct-ring path, which rings through PushKit and answers through CallKit. The queue path's steps (F2: notification ring, outgoing CallKit call, queue dequeue) are not involved for BBM. The fixes that matter for BBM are the Phase 0 PushKit/CallKit/audio-session changes, not the routing switch.
+- Other shops still default to `voiceNativeRingEnabled = false` and use the queue path.
 
-### Phase 1: direct ring for BBM (about a week)
+### Phase 1: direct ring for BBM (rescoped: BBM is already on direct ring)
 
-1. Turn on `voiceNativeRingEnabled` for BBM only. Compare its traces and missed-call rate with the Phase 0 baseline.
-2. Verify on direct ring, with two phones: multi-device ringing, answered-elsewhere, caller hang-up while ringing and while answering, voicemail on no answer, AI handoff, and call history entries.
+The original step 1 (turn direct ring on for BBM) is already true, so there is no baseline-versus-direct-ring comparison to run for BBM. Phase 1 becomes verification and hardening of the path BBM already uses:
+
+1. ~~Turn on `voiceNativeRingEnabled` for BBM only.~~ Already on. The Phase 0C traces are the direct-ring baseline.
+2. Verify on direct ring, with two phones: multi-device ringing, answered-elsewhere, caller hang-up while ringing and while answering, voicemail on no answer, AI handoff, and call history entries. Phase 0C tests 6, 7 and 12 already cover part of this.
 3. Rank ring targets within the 10-client cap (owner and staff with a registered device first).
-4. If it holds, make direct ring the default for new shops. The queue path stays in the code as the rollback until every shop has been on direct ring without regressions; removing it is a separate, later change. No conference routing.
+4. Decide separately whether to make direct ring the default for other shops. That is the only remaining routing change, and it needs its own approval. The queue path stays in the code as the rollback. No conference routing.
 
-Exit: the checks in step 2 pass and BBM's connect-timeout and audio-failure rates are at or below baseline.
+Exit: the checks in step 2 pass, and BBM's connect-timeout and audio-failure rates in Phase 0C traces are known and acceptable.
 
 ### Phase 2: native iOS call engine (2–4 weeks)
 
@@ -506,7 +518,7 @@ Run on physical iPhones (two for the multi-device rows), inbound and outbound wh
 
 ## 8. Open questions
 
-1. Is BBM on direct ring or queue? (F1 — the `[voice] routing` log answers it on the first call after deploy, or check `voiceNativeRingEnabled` in BBM's app features.)
+1. ~~Is BBM on direct ring or queue?~~ Answered 2026-12-04: direct ring (F1, from the `[voice] routing` log).
 2. Does the PushKit kill message appear in device logs? (F4)
 3. For a bad call, does Twilio Voice Insights show audio in both directions?
 4. Does the problem happen more often when the app was closed, in the background, or open? (Phase 0 traces record app state per event.)
