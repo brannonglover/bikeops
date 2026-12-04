@@ -1,5 +1,25 @@
+diff --git a/node_modules/@twilio/voice-react-native-sdk/ios/TwilioVoicePushRegistry.m b/node_modules/@twilio/voice-react-native-sdk/ios/TwilioVoicePushRegistry.m
+index c5d95dd..850c71e 100644
+--- a/node_modules/@twilio/voice-react-native-sdk/ios/TwilioVoicePushRegistry.m
++++ b/node_modules/@twilio/voice-react-native-sdk/ios/TwilioVoicePushRegistry.m
+@@ -61,6 +61,15 @@ - (void)pushRegistry:(PKPushRegistry *)registry
+                                                                      kTwilioVoicePushRegistryNotificationIncomingPushPayload: payload.dictionaryPayload}];
+     }
+ 
++    // PATCH (bikeops): iOS requires the call to be reported to CallKit before
++    // this point; comparing this timestamp with callkit_incoming_reported
++    // shows whether it was.
++    // invite_received (logged just before the report is requested) must come
++    // before this; if it lands after, the report missed the push's run loop.
++    BikeOpsCallDiag(@"voip_push_completion_called", @{
++        @"callSid": BikeOpsOrNull(payload.dictionaryPayload[@"twi_call_sid"]),
++        @"messageType": BikeOpsOrNull(payload.dictionaryPayload[@"twi_message_type"]),
++    });
+     completion();
+ }
+ 
 diff --git a/node_modules/@twilio/voice-react-native-sdk/ios/TwilioVoiceReactNative+CallInvite.m b/node_modules/@twilio/voice-react-native-sdk/ios/TwilioVoiceReactNative+CallInvite.m
-index addde18..b5c82b6 100644
+index addde18..f110f18 100644
 --- a/node_modules/@twilio/voice-react-native-sdk/ios/TwilioVoiceReactNative+CallInvite.m
 +++ b/node_modules/@twilio/voice-react-native-sdk/ios/TwilioVoiceReactNative+CallInvite.m
 @@ -5,6 +5,7 @@
@@ -10,7 +30,19 @@ index addde18..b5c82b6 100644
  @import TwilioVoice;
  
  #import "TwilioVoiceReactNative.h"
-@@ -36,7 +37,62 @@ - (void)cancelledCallInviteReceived:(TVOCancelledCallInvite *)cancelledCallInvit
+@@ -17,6 +18,11 @@ @interface TwilioVoiceReactNative (CallInvite) <TVONotificationDelegate>
+ @implementation TwilioVoiceReactNative (CallInvite)
+ 
+ - (void)callInviteReceived:(TVOCallInvite *)callInvite {
++    BikeOpsCallDiag(@"invite_received", @{
++        @"uuid": BikeOpsOrNull(callInvite.uuid.UUIDString),
++        @"callSid": BikeOpsOrNull(callInvite.callSid),
++        @"callId": BikeOpsOrNull(callInvite.customParameters[@"callId"]),
++    });
+     self.callInviteMap[callInvite.uuid.UUIDString] = callInvite;
+     
+     [self reportNewIncomingCall:callInvite];
+@@ -36,7 +42,77 @@ - (void)cancelledCallInviteReceived:(TVOCancelledCallInvite *)cancelledCallInvit
              break;
          }
      }
@@ -34,6 +66,12 @@ index addde18..b5c82b6 100644
 +    // is not enough: report a placeholder and end it immediately, which is
 +    // Twilio's own documented handling for this case. JS is told either way,
 +    // and drops it when no CallInvite matches the SID.
++    BikeOpsCallDiag(@"invite_cancelled", @{
++        @"uuid": BikeOpsOrNull(uuid),
++        @"callSid": BikeOpsOrNull(cancelledCallInvite.callSid),
++        @"matched": @(uuid != nil),
++        @"errorCode": @(error.code),
++    });
 +    if (uuid == nil) {
 +        NSLog(@"Cancel received with no matching call invite (SID %@); reporting a placeholder call to keep VoIP delivery alive.",
 +              cancelledCallInvite.callSid);
@@ -46,9 +84,18 @@ index addde18..b5c82b6 100644
 +        callUpdate.hasVideo = NO;
 +
 +        __weak typeof(self) weakSelf = self;
++        BikeOpsCallDiag(@"callkit_placeholder_report_requested", @{
++            @"uuid": placeholderUuid.UUIDString,
++            @"callSid": BikeOpsOrNull(cancelledCallInvite.callSid),
++        });
 +        [self.callKitProvider reportNewIncomingCallWithUUID:placeholderUuid
 +                                                     update:callUpdate
 +                                                 completion:^(NSError *reportError) {
++            BikeOpsCallDiag(@"callkit_placeholder_reported", @{
++                @"uuid": placeholderUuid.UUIDString,
++                @"callSid": BikeOpsOrNull(cancelledCallInvite.callSid),
++                @"error": reportError ? (id)(reportError.localizedDescription ?: @"unknown") : (id)[NSNull null],
++            });
 +            if (reportError) {
 +                NSLog(@"Failed to report placeholder call: %@", reportError);
 +                return;
@@ -74,3 +121,725 @@ index addde18..b5c82b6 100644
      self.cancelledCallInviteMap[uuid] = cancelledCallInvite;
  
      [self sendEventWithName:kTwilioVoiceReactNativeScopeCallInvite
+@@ -50,6 +126,10 @@ - (void)cancelledCallInviteReceived:(TVOCancelledCallInvite *)cancelledCallInvit
+     
+     [self.callInviteMap removeObjectForKey:uuid];
+ 
++    // PATCH (bikeops): an in-app answer of this invite may still be pending.
++    BikeOpsSettleCallCompletion([[NSUUID alloc] initWithUUIDString:uuid], NO, @"invite_cancelled");
++    BikeOpsReleaseCallAudioClaim([[NSUUID alloc] initWithUUIDString:uuid], @"invite_cancelled");
++
+     [self endCallWithUuid:[[NSUUID alloc] initWithUUIDString:uuid]];
+ }
+ 
+diff --git a/node_modules/@twilio/voice-react-native-sdk/ios/TwilioVoiceReactNative+CallKit.m b/node_modules/@twilio/voice-react-native-sdk/ios/TwilioVoiceReactNative+CallKit.m
+index adcd790..4eb9fd8 100644
+--- a/node_modules/@twilio/voice-react-native-sdk/ios/TwilioVoiceReactNative+CallKit.m
++++ b/node_modules/@twilio/voice-react-native-sdk/ios/TwilioVoiceReactNative+CallKit.m
+@@ -61,6 +61,12 @@ - (void)initializeCallKitWithConfiguration:(NSDictionary *)configuration {
+         callKitConfiguration.ringtoneSound = configuration[kTwilioVoiceReactNativeCallKitRingtoneSound];
+     }
+     
++    // PATCH (bikeops): replacing the provider while a call exists orphans it.
++    BikeOpsCallDiag(@"callkit_provider_created", @{
++        @"replacing": @(self.callKitProvider != nil),
++        @"liveCalls": @(self.callMap.count),
++        @"pendingInvites": @(self.callInviteMap.count),
++    });
+     self.callKitProvider = [[CXProvider alloc] initWithConfiguration:callKitConfiguration];
+     [self.callKitProvider setDelegate:self queue:nil];
+     self.callKitCallController = [CXCallController new];
+@@ -103,7 +109,21 @@ - (void)reportNewIncomingCall:(TVOCallInvite *)callInvite {
+     callUpdate.supportsUngrouping = NO;
+     callUpdate.hasVideo = NO;
+ 
++    // PATCH (bikeops): asking CallKit to show the call and CallKit confirming
++    // it (callkit_incoming_reported, below) are separate events. A request
++    // with no confirmation, or a confirmation with an error, is a call the
++    // phone never rang for.
++    BikeOpsCallDiag(@"callkit_incoming_report_requested", @{
++        @"uuid": BikeOpsOrNull(callInvite.uuid.UUIDString),
++        @"callSid": BikeOpsOrNull(callInvite.callSid),
++    });
+     [self.callKitProvider reportNewIncomingCallWithUUID:callInvite.uuid update:callUpdate completion:^(NSError *error) {
++        BikeOpsCallDiag(@"callkit_incoming_reported", @{
++            @"uuid": BikeOpsOrNull(callInvite.uuid.UUIDString),
++            @"callSid": BikeOpsOrNull(callInvite.callSid),
++            @"error": error ? (id)(error.localizedDescription ?: @"unknown") : (id)[NSNull null],
++            @"errorCode": error ? (id)@(error.code) : (id)[NSNull null],
++        });
+         if (!error) {
+             NSLog(@"Incoming call successfully reported.");
+         } else {
+@@ -114,13 +134,22 @@ - (void)reportNewIncomingCall:(TVOCallInvite *)callInvite {
+ 
+ - (void)answerCallInvite:(NSUUID *)uuid
+               completion:(void(^)(BOOL success))completionHandler {
+-    self.callKitCompletionCallback = completionHandler;
++    BikeOpsCallDiag(@"answer_requested_in_app", @{@"uuid": BikeOpsOrNull(uuid.UUIDString)});
++    BikeOpsSetCallCompletion(uuid, completionHandler);
+     CXAnswerCallAction *answerCallAction = [[CXAnswerCallAction alloc] initWithCallUUID:uuid];
+     CXTransaction *transaction = [[CXTransaction alloc] initWithAction:answerCallAction];
+ 
+     [self.callKitCallController requestTransaction:transaction completion:^(NSError *error) {
++        BikeOpsCallDiag(@"callkit_answer_transaction", @{
++            @"uuid": BikeOpsOrNull(uuid.UUIDString),
++            @"error": error ? (id)(error.localizedDescription ?: @"unknown") : (id)[NSNull null],
++        });
+         if (error) {
+             NSLog(@"Failed to submit answer-call transaction request: %@", error);
++            // PATCH (bikeops): a refused answer transaction never reaches
++            // performAnswerCallAction, so nothing else would settle accept().
++            BikeOpsSettleCallCompletion(uuid, NO, @"answer_transaction_refused");
++            BikeOpsReleaseCallAudioClaim(uuid, @"answer_transaction_refused");
+         } else {
+             NSLog(@"Answer-call transaction successfully done");
+         }
+@@ -157,6 +186,10 @@ - (void)makeCallWithAccessToken:(NSString *)accessToken
+     CXTransaction *transaction = [[CXTransaction alloc] initWithAction:startCallAction];
+ 
+     [self.callKitCallController requestTransaction:transaction completion:^(NSError *error) {
++        BikeOpsCallDiag(@"callkit_start_transaction", @{
++            @"uuid": BikeOpsOrNull(uuid.UUIDString),
++            @"error": error ? (id)(error.localizedDescription ?: @"unknown") : (id)[NSNull null],
++        });
+         if (error) {
+             NSLog(@"StartCallAction transaction request failed: %@", [error localizedDescription]);
+         } else {
+@@ -188,15 +221,31 @@ - (void)performVoiceCallWithUUID:(NSUUID *)uuid
+     if (call) {
+         self.callMap[call.uuid.UUIDString] = call;
+         self.callPromiseResolver([self callInfo:call]);
++        BikeOpsSetCallCompletion(uuid, completionHandler);
++    } else if (completionHandler) {
++        completionHandler(NO);
+     }
+-    self.callKitCompletionCallback = completionHandler;
+ }
+ 
+ - (void)performAnswerVoiceCallWithUUID:(NSUUID *)uuid
+                             completion:(void(^)(BOOL success))completionHandler {
+-    NSAssert(self.callInviteMap[uuid.UUIDString], @"No call invite");
+-    
+     TVOCallInvite *callInvite = self.callInviteMap[uuid.UUIDString];
++
++    // PATCH (bikeops): upstream asserts here, which is compiled out in release,
++    // and then builds accept options from a nil invite — the "A call invite is
++    // required" crash (upstream #704). The invite is gone when the caller
++    // cancelled in the instant the call was answered. End the CallKit call and
++    // settle accept() instead, so neither CallKit nor JS is left holding a call
++    // that does not exist.
++    if (callInvite == nil) {
++        BikeOpsCallDiag(@"invite_accept_failed", @{
++            @"uuid": BikeOpsOrNull(uuid.UUIDString),
++            @"reason": @"invite_missing",
++        });
++        [self bikeopsFailAnswerWithUuid:uuid completion:completionHandler];
++        return;
++    }
++
+     TVOAcceptOptions *acceptOptions = [TVOAcceptOptions optionsWithCallInvite:callInvite block:^(TVOAcceptOptionsBuilder *builder) {
+         builder.uuid = uuid;
+         builder.callMessageDelegate = self;
+@@ -204,8 +253,18 @@ - (void)performAnswerVoiceCallWithUUID:(NSUUID *)uuid
+ 
+     TVOCall *call = [callInvite acceptWithOptions:acceptOptions delegate:self];
+ 
++    BikeOpsCallDiag(@"invite_accepted", @{
++        @"uuid": BikeOpsOrNull(uuid.UUIDString),
++        @"callSid": BikeOpsOrNull(callInvite.callSid),
++        @"callId": BikeOpsOrNull(callInvite.customParameters[@"callId"]),
++        @"callCreated": @(call != nil),
++    });
++
+     if (!call) {
+-        completionHandler(NO);
++        // PATCH (bikeops): upstream only ran the local completion, so accept()
++        // in JS never settled and CallKit kept an answered call with no media.
++        [self bikeopsFailAnswerWithUuid:uuid completion:completionHandler];
++        return;
+     } else {
+         self.callMap[call.uuid.UUIDString] = call;
+     }
+@@ -236,22 +295,51 @@ - (void)updateCall:(NSString *)uuid callerHandle:(NSString *)handle {
+ #pragma mark - CXProviderDelegate
+ 
+ - (void)providerDidReset:(CXProvider *)provider {
++    BikeOpsCallDiag(@"callkit_provider_reset", @{@"liveCalls": @(self.callMap.count)});
++    BikeOpsClearCallAudioClaims();
++    BikeOpsSettleAllCallCompletions(@"provider_reset");
+     [TwilioVoiceReactNative twilioAudioDevice].enabled = NO;
+ }
+ 
++// PATCH (bikeops): the single way an answer that cannot proceed is unwound.
++- (void)bikeopsFailAnswerWithUuid:(NSUUID *)uuid
++                       completion:(void(^)(BOOL success))completionHandler {
++    if (completionHandler) {
++        completionHandler(NO);
++    }
++    BikeOpsSettleCallCompletion(uuid, NO, @"answer_failed");
++    BikeOpsReleaseCallAudioClaim(uuid, @"answer_failed");
++    [self.callInviteMap removeObjectForKey:uuid.UUIDString];
++    [self.callKitProvider reportCallWithUUID:uuid
++                                 endedAtDate:[NSDate date]
++                                      reason:CXCallEndedReasonFailed];
++}
++
+ - (void)providerDidBegin:(CXProvider *)provider {
+     
+ }
+ 
+ - (void)provider:(CXProvider *)provider didActivateAudioSession:(AVAudioSession *)audioSession {
++    BikeOpsNoteCallKitAudioActive(YES);
++    BikeOpsCallDiag(@"audio_session_activated", BikeOpsAudioSessionSnapshot());
+     [TwilioVoiceReactNative twilioAudioDevice].enabled = YES;
++    BikeOpsCallDiag(@"audio_device_enabled", @{
++        @"enabled": @([TwilioVoiceReactNative twilioAudioDevice].enabled),
++    });
+ }
+ 
+ - (void)provider:(CXProvider *)provider didDeactivateAudioSession:(AVAudioSession *)audioSession {
++    BikeOpsNoteCallKitAudioActive(NO);
+     [TwilioVoiceReactNative twilioAudioDevice].enabled = NO;
++    BikeOpsCallDiag(@"audio_session_deactivated", BikeOpsAudioSessionSnapshot());
+ }
+ 
+ - (void)provider:(CXProvider *)provider performEndCallAction:(CXEndCallAction *)action {
++    BikeOpsCallDiag(@"callkit_end_action", @{
++        @"uuid": BikeOpsOrNull(action.callUUID.UUIDString),
++        @"hadCall": @(self.callMap[action.callUUID.UUIDString] != nil),
++        @"hadInvite": @(self.callInviteMap[action.callUUID.UUIDString] != nil),
++    });
+     if (self.callMap[action.callUUID.UUIDString]) {
+         TVOCall *call = self.callMap[action.callUUID.UUIDString];
+         [call disconnect];
+@@ -264,12 +352,18 @@ - (void)provider:(CXProvider *)provider performEndCallAction:(CXEndCallAction *)
+                              kTwilioVoiceReactNativeCallInviteEventKeyCallSid: callInvite.callSid,
+                              kTwilioVoiceReactNativeEventKeyCallInvite: [self callInviteInfo:callInvite]}];
+         [self.callInviteMap removeObjectForKey:action.callUUID.UUIDString];
++        // PATCH (bikeops): ended before the answer ran; settle that answer.
++        BikeOpsSettleCallCompletion(action.callUUID, NO, @"ended_before_answer");
+     }
++    // PATCH (bikeops): an ended call no longer claims the audio session.
++    BikeOpsReleaseCallAudioClaim(action.callUUID, @"end_action");
+ 
+     [action fulfill];
+ }
+ 
+ - (void)provider:(CXProvider *)provider performStartCallAction:(CXStartCallAction *)action {
++    BikeOpsNoteCallAudioClaim(action.callUUID);
++    BikeOpsCallDiag(@"callkit_start_action", @{@"uuid": BikeOpsOrNull(action.callUUID.UUIDString)});
+     [TwilioVoiceReactNative twilioAudioDevice].enabled = NO;
+     [TwilioVoiceReactNative twilioAudioDevice].block();
+ 
+@@ -287,9 +381,18 @@ - (void)provider:(CXProvider *)provider performStartCallAction:(CXStartCallActio
+     }];
+     
+     [action fulfill];
++    BikeOpsCallDiag(@"callkit_start_fulfilled", @{
++        @"uuid": BikeOpsOrNull(action.callUUID.UUIDString),
++        @"audioSession": BikeOpsAudioSessionSnapshot(),
++    });
+ }
+ 
+ - (void)provider:(CXProvider *)provider performAnswerCallAction:(CXAnswerCallAction *)action {
++    BikeOpsNoteCallAudioClaim(action.callUUID);
++    BikeOpsCallDiag(@"callkit_answer_action", @{
++        @"uuid": BikeOpsOrNull(action.callUUID.UUIDString),
++        @"audioSession": BikeOpsAudioSessionSnapshot(),
++    });
+     [TwilioVoiceReactNative twilioAudioDevice].enabled = NO;
+     [TwilioVoiceReactNative twilioAudioDevice].block();
+     
+@@ -302,6 +405,10 @@ - (void)provider:(CXProvider *)provider performAnswerCallAction:(CXAnswerCallAct
+     }];
+         
+     [action fulfill];
++    BikeOpsCallDiag(@"callkit_answer_fulfilled", @{
++        @"uuid": BikeOpsOrNull(action.callUUID.UUIDString),
++        @"audioSession": BikeOpsAudioSessionSnapshot(),
++    });
+ }
+ 
+ - (void)provider:(CXProvider *)provider performSetHeldCallAction:(CXSetHeldCallAction *)action {
+@@ -337,6 +444,7 @@ - (void)provider:(CXProvider *)provider performPlayDTMFCallAction:(CXPlayDTMFCal
+ #pragma mark - TVOCallDelegate
+ 
+ - (void)callDidStartRinging:(TVOCall *)call {
++    BikeOpsCallDiag(@"call_ringing", @{@"uuid": BikeOpsOrNull(call.uuid.UUIDString), @"callSid": BikeOpsOrNull(call.sid)});
+     [self playRingback];
+ 
+     [self sendEventWithName:kTwilioVoiceReactNativeScopeCall
+@@ -345,6 +453,11 @@ - (void)callDidStartRinging:(TVOCall *)call {
+ }
+ 
+ - (void)callDidConnect:(TVOCall *)call {
++    BikeOpsCallDiag(@"call_connected", @{
++        @"uuid": BikeOpsOrNull(call.uuid.UUIDString),
++        @"callSid": BikeOpsOrNull(call.sid),
++        @"audioSession": BikeOpsAudioSessionSnapshot(),
++    });
+     self.callConnectMap[call.uuid.UUIDString] = [self getSimplifiedISO8601FormattedTimestamp:[NSDate date]];
+ 
+     [self stopRingback];
+@@ -353,13 +466,17 @@ - (void)callDidConnect:(TVOCall *)call {
+                        body:@{kTwilioVoiceReactNativeVoiceEventType: kTwilioVoiceReactNativeCallEventConnected,
+                               kTwilioVoiceReactNativeEventKeyCall: [self callInfo:call]}];
+ 
+-    if (self.callKitCompletionCallback) {
+-        self.callKitCompletionCallback(YES);
+-        self.callKitCompletionCallback = nil;
+-    }
++    BikeOpsSettleCallCompletion(call.uuid, YES, @"connected");
+ }
+ 
+ - (void)call:(TVOCall *)call didDisconnectWithError:(NSError *)error {
++    BikeOpsCallDiag(@"call_disconnected", @{
++        @"uuid": BikeOpsOrNull(call.uuid.UUIDString),
++        @"callSid": BikeOpsOrNull(call.sid),
++        @"errorCode": error ? (id)@(error.code) : (id)[NSNull null],
++        @"error": error ? (id)(error.localizedDescription ?: @"unknown") : (id)[NSNull null],
++        @"userInitiated": @(self.userInitiatedDisconnect),
++    });
+     NSDictionary *messageBody = [NSDictionary dictionary];
+     if (error) {
+         messageBody = @{kTwilioVoiceReactNativeVoiceEventType: kTwilioVoiceReactNativeCallEventDisconnected,
+@@ -373,6 +490,11 @@ - (void)call:(TVOCall *)call didDisconnectWithError:(NSError *)error {
+     
+     [self sendEventWithName:kTwilioVoiceReactNativeScopeCall body:messageBody];
+ 
++    // PATCH (bikeops): a call that ends before it connected still has its
++    // answer or dial pending; without this, accept()/connect() never settle.
++    BikeOpsSettleCallCompletion(call.uuid, NO, @"disconnected_before_connect");
++    BikeOpsReleaseCallAudioClaim(call.uuid, @"disconnected");
++
+     if (!self.userInitiatedDisconnect) {
+         CXCallEndedReason reason = CXCallEndedReasonRemoteEnded;
+         if (error) {
+@@ -386,16 +508,20 @@ - (void)call:(TVOCall *)call didDisconnectWithError:(NSError *)error {
+ }
+ 
+ - (void)call:(TVOCall *)call didFailToConnectWithError:(NSError *)error {
++    BikeOpsCallDiag(@"call_connect_failed", @{
++        @"uuid": BikeOpsOrNull(call.uuid.UUIDString),
++        @"callSid": BikeOpsOrNull(call.sid),
++        @"errorCode": @(error.code),
++        @"error": error.localizedDescription ?: @"unknown",
++    });
+     [self sendEventWithName:kTwilioVoiceReactNativeScopeCall
+                        body:@{kTwilioVoiceReactNativeVoiceEventType: kTwilioVoiceReactNativeCallEventConnectFailure,
+                               kTwilioVoiceReactNativeEventKeyCall: [self callInfo:call],
+                               kTwilioVoiceReactNativeVoiceErrorKeyError: @{kTwilioVoiceReactNativeVoiceErrorKeyCode: @(error.code),
+                                                                            kTwilioVoiceReactNativeVoiceErrorKeyMessage: [error localizedDescription]}}];
+ 
+-    if (self.callKitCompletionCallback) {
+-        self.callKitCompletionCallback(NO);
+-        self.callKitCompletionCallback = nil;
+-    }
++    BikeOpsSettleCallCompletion(call.uuid, NO, @"connect_failed");
++    BikeOpsReleaseCallAudioClaim(call.uuid, @"connect_failed");
+     [self.callKitProvider reportCallWithUUID:call.uuid endedAtDate:[NSDate date] reason:CXCallEndedReasonFailed];
+     
+     [self callDisconnected:call];
+@@ -419,6 +545,11 @@ - (void)callDisconnected:(TVOCall *)call {
+ }
+ 
+ - (void)call:(TVOCall *)call isReconnectingWithError:(NSError *)error {
++    BikeOpsCallDiag(@"call_reconnecting", @{
++        @"uuid": BikeOpsOrNull(call.uuid.UUIDString),
++        @"callSid": BikeOpsOrNull(call.sid),
++        @"errorCode": @(error.code),
++    });
+     [self sendEventWithName:kTwilioVoiceReactNativeScopeCall
+                        body:@{kTwilioVoiceReactNativeVoiceEventType: kTwilioVoiceReactNativeCallEventReconnecting,
+                               kTwilioVoiceReactNativeEventKeyCall: [self callInfo:call],
+@@ -427,6 +558,7 @@ - (void)call:(TVOCall *)call isReconnectingWithError:(NSError *)error {
+ }
+ 
+ - (void)callDidReconnect:(TVOCall *)call {
++    BikeOpsCallDiag(@"call_reconnected", @{@"uuid": BikeOpsOrNull(call.uuid.UUIDString), @"callSid": BikeOpsOrNull(call.sid)});
+     [self sendEventWithName:kTwilioVoiceReactNativeScopeCall
+                        body:@{kTwilioVoiceReactNativeVoiceEventType: kTwilioVoiceReactNativeCallEventReconnected,
+                               kTwilioVoiceReactNativeEventKeyCall: [self callInfo:call]}];
+diff --git a/node_modules/@twilio/voice-react-native-sdk/ios/TwilioVoiceReactNative.h b/node_modules/@twilio/voice-react-native-sdk/ios/TwilioVoiceReactNative.h
+index 93105f9..7ba614b 100644
+--- a/node_modules/@twilio/voice-react-native-sdk/ios/TwilioVoiceReactNative.h
++++ b/node_modules/@twilio/voice-react-native-sdk/ios/TwilioVoiceReactNative.h
+@@ -22,6 +22,49 @@ FOUNDATION_EXPORT NSString * const kTwilioVoiceReactNativeEventKeyCall;
+ FOUNDATION_EXPORT NSString * const kTwilioVoiceReactNativeEventKeyCallInvite;
+ FOUNDATION_EXPORT NSString * const kTwilioVoiceReactNativeEventKeyCancelledCallInvite;
+ 
++// PATCH (bikeops) — call diagnostics.
++//
++// Records a call lifecycle milestone into an in-memory ring buffer that JS
++// drains with `bikeops_drainDiagnostics`, and mirrors it to the device log
++// under "[BikeOpsCall]". Buffered rather than emitted because the milestones
++// that matter most — a VoIP push, a CallKit answer from the lock screen, the
++// audio session activating — happen whether or not JS is running or has a
++// listener attached yet. Safe to call from any thread.
++FOUNDATION_EXPORT void BikeOpsCallDiag(NSString *event, NSDictionary *data);
++// The shared audio session as it stands right now, for attaching to a milestone.
++FOUNDATION_EXPORT NSDictionary *BikeOpsAudioSessionSnapshot(void);
++// A value for a diagnostics dictionary: the object itself, or NSNull when nil.
++#define BikeOpsOrNull(value) ((id)(value) ?: (id)[NSNull null])
++
++// PATCH (bikeops) — audio session ownership.
++//
++// Native record of when a CallKit call has claimed, or holds, the shared
++// AVAudioSession, so the app can release a session it left active without
++// ever touching one CallKit is acquiring or owns. Main thread only: the
++// CXProvider delegate runs on the main queue (setDelegate:queue:nil), so
++// every check made there is serialized with every CallKit callback.
++//
++// A claim is made at the very start of the answer and start actions, before
++// they are fulfilled — and CallKit only activates the session after
++// fulfilment, reporting it through provider:didActivateAudioSession:.
++FOUNDATION_EXPORT void BikeOpsNoteCallAudioClaim(NSUUID *uuid);
++FOUNDATION_EXPORT void BikeOpsNoteCallKitAudioActive(BOOL active);
++FOUNDATION_EXPORT void BikeOpsClearCallAudioClaims(void);
++FOUNDATION_EXPORT void BikeOpsReleaseCallAudioClaim(NSUUID *uuid, NSString *reason);
++
++// PATCH (bikeops) — per-call completions.
++//
++// Upstream keeps one `callKitCompletionCallback` slot shared by every answer
++// and dial. A call that ended before connecting (caller hung up mid-answer,
++// End tapped while connecting) never settled it, so accept() in JS never
++// resolved, and the stale block sat in the slot where a later call's events
++// could settle it. Completions are now keyed by call UUID and settled exactly
++// once on every exit: connected, failed to connect, disconnected, answer
++// refused, provider reset. Thread-safe.
++FOUNDATION_EXPORT void BikeOpsSetCallCompletion(NSUUID *uuid, void (^completion)(BOOL success));
++FOUNDATION_EXPORT void BikeOpsSettleCallCompletion(NSUUID *uuid, BOOL success, NSString *reason);
++FOUNDATION_EXPORT void BikeOpsSettleAllCallCompletions(NSString *reason);
++
+ @interface TwilioVoiceReactNative : RCTEventEmitter <RCTBridgeModule>
+ 
+ @property (nonatomic, readonly, strong) NSMutableDictionary<NSString *, TVOCall *> *callMap;
+diff --git a/node_modules/@twilio/voice-react-native-sdk/ios/TwilioVoiceReactNative.m b/node_modules/@twilio/voice-react-native-sdk/ios/TwilioVoiceReactNative.m
+index 9832b50..b5fdd5a 100644
+--- a/node_modules/@twilio/voice-react-native-sdk/ios/TwilioVoiceReactNative.m
++++ b/node_modules/@twilio/voice-react-native-sdk/ios/TwilioVoiceReactNative.m
+@@ -27,6 +27,236 @@
+ static TVODefaultAudioDevice *sTwilioAudioDevice;
+ 
+ @import TwilioVoice;
++@import QuartzCore;
++@import CallKit;
++
++#pragma mark - PATCH (bikeops) call diagnostics
++
++static const NSUInteger kBikeOpsCallDiagCapacity = 400;
++static NSMutableArray<NSDictionary *> *sBikeOpsCallDiagBuffer;
++static NSObject *sBikeOpsCallDiagLock;
++
++static void BikeOpsCallDiagInit(void) {
++    static dispatch_once_t once;
++    dispatch_once(&once, ^{
++        sBikeOpsCallDiagBuffer = [NSMutableArray array];
++        sBikeOpsCallDiagLock = [NSObject new];
++    });
++}
++
++NSDictionary *BikeOpsAudioSessionSnapshot(void) {
++    AVAudioSession *session = [AVAudioSession sharedInstance];
++    NSMutableArray *outputs = [NSMutableArray array];
++    for (AVAudioSessionPortDescription *port in session.currentRoute.outputs) {
++        [outputs addObject:port.portType ?: @""];
++    }
++    NSMutableArray *inputs = [NSMutableArray array];
++    for (AVAudioSessionPortDescription *port in session.currentRoute.inputs) {
++        [inputs addObject:port.portType ?: @""];
++    }
++    return @{
++        @"category": session.category ?: @"",
++        @"mode": session.mode ?: @"",
++        @"categoryOptions": @(session.categoryOptions),
++        @"outputs": outputs,
++        @"inputs": inputs,
++        @"otherAudioPlaying": @(session.isOtherAudioPlaying),
++        @"twilioAudioEnabled": @(sTwilioAudioDevice ? sTwilioAudioDevice.enabled : NO),
++    };
++}
++
++void BikeOpsCallDiag(NSString *event, NSDictionary *data) {
++    BikeOpsCallDiagInit();
++    id appState = [NSNull null];
++    if ([NSThread isMainThread]) {
++        switch ([UIApplication sharedApplication].applicationState) {
++            case UIApplicationStateActive: appState = @"active"; break;
++            case UIApplicationStateInactive: appState = @"inactive"; break;
++            case UIApplicationStateBackground: appState = @"background"; break;
++        }
++    }
++    NSDictionary *entry = @{
++        @"event": event ?: @"unknown",
++        @"t": @((long long)llround([[NSDate date] timeIntervalSince1970] * 1000.0)),
++        @"mono": @(CACurrentMediaTime() * 1000.0),
++        @"appState": appState,
++        @"data": data ?: @{},
++    };
++    NSLog(@"[BikeOpsCall] %@ %@", event, data ?: @{});
++    @synchronized (sBikeOpsCallDiagLock) {
++        [sBikeOpsCallDiagBuffer addObject:entry];
++        if (sBikeOpsCallDiagBuffer.count > kBikeOpsCallDiagCapacity) {
++            [sBikeOpsCallDiagBuffer removeObjectsInRange:NSMakeRange(0, sBikeOpsCallDiagBuffer.count - kBikeOpsCallDiagCapacity)];
++        }
++    }
++}
++
++static NSArray<NSDictionary *> *BikeOpsDrainCallDiag(void) {
++    BikeOpsCallDiagInit();
++    @synchronized (sBikeOpsCallDiagLock) {
++        NSArray *drained = [sBikeOpsCallDiagBuffer copy];
++        [sBikeOpsCallDiagBuffer removeAllObjects];
++        return drained;
++    }
++}
++
++#pragma mark - PATCH (bikeops) audio session ownership
++
++// Claims older than this whose call CallKit no longer lists are dropped. A
++// claim whose call is still listed is kept however old it is.
++static const NSTimeInterval kBikeOpsAudioClaimStaleSeconds = 60;
++static NSMutableDictionary<NSString *, NSDate *> *sBikeOpsAudioClaims;
++static BOOL sBikeOpsCallKitAudioActive = NO;
++static CXCallObserver *sBikeOpsCallObserver;
++
++static void BikeOpsAudioOwnershipInit(void) {
++    NSCAssert([NSThread isMainThread], @"audio ownership is main-thread state");
++    if (!sBikeOpsAudioClaims) {
++        sBikeOpsAudioClaims = [NSMutableDictionary dictionary];
++        sBikeOpsCallObserver = [CXCallObserver new];
++    }
++}
++
++void BikeOpsNoteCallAudioClaim(NSUUID *uuid) {
++    BikeOpsAudioOwnershipInit();
++    if (uuid) {
++        sBikeOpsAudioClaims[uuid.UUIDString] = [NSDate date];
++    }
++}
++
++void BikeOpsNoteCallKitAudioActive(BOOL active) {
++    BikeOpsAudioOwnershipInit();
++    sBikeOpsCallKitAudioActive = active;
++}
++
++void BikeOpsClearCallAudioClaims(void) {
++    BikeOpsAudioOwnershipInit();
++    [sBikeOpsAudioClaims removeAllObjects];
++    sBikeOpsCallKitAudioActive = NO;
++}
++
++// Drops a call's claim the moment the call reaches a terminal state, rather
++// than waiting for CallKit's list to show it ended. Safe from any thread:
++// the claim set is main-thread state, so the removal hops there, behind any
++// owner check already queued.
++void BikeOpsReleaseCallAudioClaim(NSUUID *uuid, NSString *reason) {
++    if (!uuid) {
++        return;
++    }
++    NSString *key = uuid.UUIDString;
++    void (^release)(void) = ^{
++        BikeOpsAudioOwnershipInit();
++        if (sBikeOpsAudioClaims[key]) {
++            [sBikeOpsAudioClaims removeObjectForKey:key];
++            BikeOpsCallDiag(@"audio_claim_released", @{@"uuid": key, @"reason": reason ?: @""});
++        }
++    };
++    if ([NSThread isMainThread]) {
++        release();
++    } else {
++        dispatch_async(dispatch_get_main_queue(), release);
++    }
++}
++
++// Why the session must be left alone right now, or nil if the app may
++// release it. A call that is only ringing does not hold the session: CallKit
++// activates it after an answer, and an answer claims it first.
++static NSString *BikeOpsCallAudioOwner(void) {
++    BikeOpsAudioOwnershipInit();
++    if (sBikeOpsCallKitAudioActive) {
++        return @"callkit_session_active";
++    }
++    NSMutableDictionary<NSString *, CXCall *> *live = [NSMutableDictionary dictionary];
++    NSMutableSet<NSString *> *ended = [NSMutableSet set];
++    for (CXCall *call in sBikeOpsCallObserver.calls) {
++        if (call.hasEnded) {
++            [ended addObject:call.UUID.UUIDString];
++            continue;
++        }
++        if (call.hasConnected || call.isOutgoing) {
++            return @"call_connected_or_outgoing";
++        }
++        live[call.UUID.UUIDString] = call;
++    }
++    NSDate *now = [NSDate date];
++    for (NSString *uuid in [sBikeOpsAudioClaims allKeys]) {
++        BOOL stillListed = live[uuid] != nil;
++        BOOL stale = [now timeIntervalSinceDate:sBikeOpsAudioClaims[uuid]] > kBikeOpsAudioClaimStaleSeconds;
++        // Ended (CallKit says so), or gone from its list for a while.
++        if ([ended containsObject:uuid] || (!stillListed && stale)) {
++            [sBikeOpsAudioClaims removeObjectForKey:uuid];
++        }
++    }
++    if (sBikeOpsAudioClaims.count > 0) {
++        return @"call_answer_or_start_in_progress";
++    }
++    return nil;
++}
++
++#pragma mark - PATCH (bikeops) per-call completions
++
++static NSMutableDictionary<NSString *, void (^)(BOOL)> *sBikeOpsCallCompletions;
++static NSObject *sBikeOpsCallCompletionsLock;
++
++static void BikeOpsCallCompletionsInit(void) {
++    static dispatch_once_t once;
++    dispatch_once(&once, ^{
++        sBikeOpsCallCompletions = [NSMutableDictionary dictionary];
++        sBikeOpsCallCompletionsLock = [NSObject new];
++    });
++}
++
++void BikeOpsSetCallCompletion(NSUUID *uuid, void (^completion)(BOOL success)) {
++    if (!uuid || !completion) {
++        return;
++    }
++    BikeOpsCallCompletionsInit();
++    void (^replaced)(BOOL) = nil;
++    @synchronized (sBikeOpsCallCompletionsLock) {
++        replaced = sBikeOpsCallCompletions[uuid.UUIDString];
++        sBikeOpsCallCompletions[uuid.UUIDString] = [completion copy];
++    }
++    if (replaced) {
++        // A second answer of the same call: the first attempt is over.
++        BikeOpsCallDiag(@"call_completion_settled", @{
++            @"uuid": uuid.UUIDString, @"success": @NO, @"reason": @"replaced",
++        });
++        replaced(NO);
++    }
++}
++
++void BikeOpsSettleCallCompletion(NSUUID *uuid, BOOL success, NSString *reason) {
++    if (!uuid) {
++        return;
++    }
++    BikeOpsCallCompletionsInit();
++    void (^completion)(BOOL) = nil;
++    @synchronized (sBikeOpsCallCompletionsLock) {
++        completion = sBikeOpsCallCompletions[uuid.UUIDString];
++        [sBikeOpsCallCompletions removeObjectForKey:uuid.UUIDString];
++    }
++    if (completion) {
++        BikeOpsCallDiag(@"call_completion_settled", @{
++            @"uuid": uuid.UUIDString, @"success": @(success), @"reason": reason ?: @"",
++        });
++        completion(success);
++    }
++}
++
++void BikeOpsSettleAllCallCompletions(NSString *reason) {
++    BikeOpsCallCompletionsInit();
++    NSDictionary<NSString *, void (^)(BOOL)> *pending = nil;
++    @synchronized (sBikeOpsCallCompletionsLock) {
++        pending = [sBikeOpsCallCompletions copy];
++        [sBikeOpsCallCompletions removeAllObjects];
++    }
++    [pending enumerateKeysAndObjectsUsingBlock:^(NSString *uuid, void (^completion)(BOOL), BOOL *stop) {
++        BikeOpsCallDiag(@"call_completion_settled", @{
++            @"uuid": uuid, @"success": @NO, @"reason": reason ?: @"",
++        });
++        completion(NO);
++    }];
++}
+ 
+ #pragma mark - Custom AVRoutePickerView Implementation
+ 
+@@ -118,6 +348,22 @@ - (void)subscribeToNotifications {
+                                              selector:@selector(handleRouteChange:)
+                                                  name:AVAudioSessionRouteChangeNotification
+                                                object:nil];
++
++    // PATCH (bikeops): interruptions are how another audio user (expo-audio,
++    // expo-video, another app) shows up around a call, so they are recorded.
++    [[NSNotificationCenter defaultCenter] addObserver:self
++                                             selector:@selector(bikeopsHandleAudioInterruption:)
++                                                 name:AVAudioSessionInterruptionNotification
++                                               object:nil];
++}
++
++- (void)bikeopsHandleAudioInterruption:(NSNotification *)notification {
++    NSNumber *type = notification.userInfo[AVAudioSessionInterruptionTypeKey];
++    NSNumber *options = notification.userInfo[AVAudioSessionInterruptionOptionKey];
++    NSMutableDictionary *data = [BikeOpsAudioSessionSnapshot() mutableCopy];
++    data[@"interruption"] = [type unsignedIntegerValue] == AVAudioSessionInterruptionTypeBegan ? @"began" : @"ended";
++    data[@"shouldResume"] = @(([options unsignedIntegerValue] & AVAudioSessionInterruptionOptionShouldResume) != 0);
++    BikeOpsCallDiag(@"audio_session_interruption", data);
+ }
+ 
+ - (void)dealloc {
+@@ -134,6 +380,10 @@ - (void)handlePushRegistryNotification:(NSNotification *)notification {
+         return;
+     } else if ([type isEqualToString:kTwilioVoicePushRegistryNotificationIncomingPushReceived]) {
+         NSDictionary *payload = eventBody[kTwilioVoicePushRegistryNotificationIncomingPushPayload];
++        BikeOpsCallDiag(@"voip_push_received", @{
++            @"callSid": BikeOpsOrNull(payload[@"twi_call_sid"]),
++            @"messageType": BikeOpsOrNull(payload[@"twi_message_type"]),
++        });
+         [TwilioVoiceSDK handleNotification:payload delegate:self delegateQueue:nil callMessageDelegate:self];
+     }
+ }
+@@ -143,6 +393,11 @@ + (TVODefaultAudioDevice *)twilioAudioDevice {
+ }
+ 
+ - (void)handleRouteChange:(NSNotification *)notification {
++    // PATCH (bikeops): a category change mid-call shows up here first.
++    NSMutableDictionary *routeData = [BikeOpsAudioSessionSnapshot() mutableCopy];
++    routeData[@"reason"] = BikeOpsOrNull(notification.userInfo[AVAudioSessionRouteChangeReasonKey]);
++    BikeOpsCallDiag(@"audio_route_changed", routeData);
++
+     [self availableAudioDevices];
+ 
+     NSMutableArray *nativeAudioDeviceInfos = [NSMutableArray array];
+@@ -439,6 +694,40 @@ - (void)sendEventWithName:(NSString *)eventName body:(id)body {
+     resolve(TwilioVoiceSDK.sdkVersion);
+ }
+ 
++// PATCH (bikeops): hands JS every milestone recorded since the last drain.
++RCT_EXPORT_METHOD(bikeops_drainDiagnostics:(RCTPromiseResolveBlock)resolve
++                  rejecter:(RCTPromiseRejectBlock)reject)
++{
++    resolve(BikeOpsDrainCallDiag());
++}
++
++// PATCH (bikeops): deactivates the app's audio session only if no CallKit
++// call has claimed or holds it. The check and the deactivation run in one
++// main-queue block, the same queue CallKit's delegate callbacks arrive on,
++// so no answer, start or activation can land between them.
++RCT_EXPORT_METHOD(bikeops_releaseAppAudioSession:(RCTPromiseResolveBlock)resolve
++                  rejecter:(RCTPromiseRejectBlock)reject)
++{
++    dispatch_async(dispatch_get_main_queue(), ^{
++        NSString *owner = BikeOpsCallAudioOwner();
++        if (owner) {
++            BikeOpsCallDiag(@"audio_release_skipped", @{@"reason": owner});
++            resolve(@{@"outcome": @"skipped_call_owns_session", @"reason": owner});
++            return;
++        }
++        NSError *error = nil;
++        BOOL ok = [[AVAudioSession sharedInstance] setActive:NO
++                                                 withOptions:AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation
++                                                       error:&error];
++        BikeOpsCallDiag(ok ? @"audio_released" : @"audio_release_failed", @{
++            @"error": BikeOpsOrNull(error.localizedDescription),
++            @"audioSession": BikeOpsAudioSessionSnapshot(),
++        });
++        resolve(@{@"outcome": ok ? @"released" : @"failed",
++                  @"reason": BikeOpsOrNull(error.localizedDescription)});
++    });
++}
++
+ RCT_EXPORT_METHOD(voice_getDeviceToken:(RCTPromiseResolveBlock)resolve
+                   rejecter:(RCTPromiseRejectBlock)reject)
+ {
