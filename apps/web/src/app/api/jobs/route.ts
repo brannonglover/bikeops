@@ -5,17 +5,12 @@ import { resolveProfileBikeForJobBike } from "@/lib/resolve-profile-bike";
 import { z } from "zod";
 import { getAuthorizedShopId, requireStaffShop } from "@/lib/api-auth";
 import { withPrismaRetry } from "@/lib/prisma-retry";
-import { sendJobEmail, getTemplateForStage } from "@/lib/email";
-import { getTemplateSlugForStage } from "@/lib/sms";
 import { syncCollectionJobService } from "@/lib/collection-fee";
-import { sendPushToAllStaff } from "@/lib/push";
 import { scheduleCatalogLookup } from "@/lib/bike-catalog-lookup";
-import { publishJobEvent } from "@/lib/realtime/publish-job-event";
 import { getAppFeatures } from "@/lib/app-settings";
-import { mirrorJobStageToCustomerChat } from "@/lib/system-chat";
+import { announceCreatedJob } from "@/lib/job-created-notifications";
 import { getBoardJobsForShop } from "@/lib/board-jobs";
 import { computeJobTotal, computeTotalPaid, getJobPaymentSummary } from "@/lib/job-payments";
-import { getEffectiveEmailUpdatesConsent } from "@/lib/sms-consent";
 import { normalizeJobCollectionWindowsForStorage } from "@/lib/normalize-job-collection-windows";
 import { optionalTrimmedString } from "@/lib/zod-helpers";
 import { jobTaxFieldsForShop } from "@/lib/sales-tax";
@@ -372,54 +367,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Failed to create job" }, { status: 500 });
     }
 
-    const templateSlug = getTemplateForStage("BOOKED_IN", job.deliveryType);
-    const customerEmail = getEffectiveEmailUpdatesConsent(job.customer)
-      ? job.customer?.email?.trim()
-      : null;
-    if (!customerEmail) {
-      console.log("[Job created] No customer email – skipping booking confirmation");
-    } else if (!templateSlug) {
-      console.warn("[Job created] No template for BOOKED_IN – run `npx prisma db seed` to add templates");
-    } else {
-      const result = await sendJobEmail(templateSlug, customerEmail, job);
-      if (!result.ok) {
-        console.error("[Job created] Booking email failed:", result.error);
-      }
-    }
-
-    const customerName = [job.customer?.firstName, job.customer?.lastName].filter(Boolean).join(" ") || "Walk-in";
-    sendPushToAllStaff(shopId, {
-      title: "New Job",
-      body: `${customerName} — ${job.bikeMake} ${job.bikeModel}`.trim(),
-      data: { type: "new_job", jobId: job.id },
-    }).catch((e) => console.error("[Job created] Staff push failed:", e));
-
-    if (features.chatEnabled && job.customer?.id) {
-      const chatTemplateSlug = getTemplateSlugForStage("BOOKED_IN", job.deliveryType);
-      if (chatTemplateSlug) {
-        const shopRow = await prisma.shop.findUnique({
-          where: { id: shopId },
-          select: { name: true, subdomain: true },
-        });
-        try {
-          await mirrorJobStageToCustomerChat({
-            shopId,
-            customerId: job.customer.id,
-            job,
-            smsTemplateSlug: chatTemplateSlug,
-            shopHint: shopRow ?? undefined,
-          });
-        } catch (e) {
-          console.error("[Job created] stage chat mirror failed:", {
-            jobId: job.id,
-            customerId: job.customer?.id,
-            error: e instanceof Error ? e.message : String(e),
-          });
-        }
-      }
-    }
-
-    await publishJobEvent("job:created", { jobId: job.id, shopId });
+    await announceCreatedJob(job);
 
     return NextResponse.json(
       job.jobBikes

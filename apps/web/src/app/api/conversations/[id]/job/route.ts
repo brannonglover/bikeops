@@ -12,6 +12,7 @@ import {
 } from "@/lib/conversation";
 import { createBookingJob } from "@/lib/create-booking-job";
 import { scheduleCatalogLookup } from "@/lib/bike-catalog-lookup";
+import { announceCreatedJob } from "@/lib/job-created-notifications";
 
 export const dynamic = "force-dynamic";
 
@@ -247,6 +248,10 @@ export async function POST(
     // Staff reviewed this job, so match its bikes now (searching the web for
     // any the catalog doesn't know) rather than waiting for the sweep.
     scheduleCatalogLookup(job.jobBikes.map((jb) => jb.id));
+
+    // The same booking email, staff push, chat system message and board event
+    // a job made from the job form gets.
+    await announceCreatedJob(job);
 
     return NextResponse.json({ id: job.id, stage: job.stage });
   } catch (error) {
