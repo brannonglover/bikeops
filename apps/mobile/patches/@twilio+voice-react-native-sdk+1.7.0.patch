@@ -1,25 +1,45 @@
 diff --git a/node_modules/@twilio/voice-react-native-sdk/ios/TwilioVoicePushRegistry.m b/node_modules/@twilio/voice-react-native-sdk/ios/TwilioVoicePushRegistry.m
-index c5d95dd..850c71e 100644
+index c5d95dd..beb95a4 100644
 --- a/node_modules/@twilio/voice-react-native-sdk/ios/TwilioVoicePushRegistry.m
 +++ b/node_modules/@twilio/voice-react-native-sdk/ios/TwilioVoicePushRegistry.m
-@@ -61,6 +61,15 @@ - (void)pushRegistry:(PKPushRegistry *)registry
-                                                                      kTwilioVoicePushRegistryNotificationIncomingPushPayload: payload.dictionaryPayload}];
+@@ -54,14 +54,29 @@ - (void)pushRegistry:(PKPushRegistry *)registry
+ didReceiveIncomingPushWithPayload:(PKPushPayload *)payload
+              forType:(PKPushType)type
+ withCompletionHandler:(void (^)(void))completion {
+-    if ([type isEqualToString:PKPushTypeVoIP]) {
+-        [[NSNotificationCenter defaultCenter] postNotificationName:kTwilioVoicePushRegistryNotification
+-                                                            object:nil
+-                                                          userInfo:@{kTwilioVoicePushRegistryEventType: kTwilioVoicePushRegistryNotificationIncomingPushReceived,
+-                                                                     kTwilioVoicePushRegistryNotificationIncomingPushPayload: payload.dictionaryPayload}];
++    if (![type isEqualToString:PKPushTypeVoIP]) {
++        completion();
++        return;
      }
++    // PATCH (bikeops): the completion is no longer called here. It belongs
++    // to this push (BikeOpsBeginPush) and runs once CallKit has confirmed or
++    // refused the report the push causes: the new invite's report, or, when
++    // there is none, a re-report or placeholder made by the module. All of
++    // that happens synchronously inside this post, on this queue.
++    NSDictionary *pushPayload = payload.dictionaryPayload ?: @{};
++    BikeOpsBeginPush(pushPayload, completion);
++    [[NSNotificationCenter defaultCenter] postNotificationName:kTwilioVoicePushRegistryNotification
++                                                        object:nil
++                                                      userInfo:@{kTwilioVoicePushRegistryEventType: kTwilioVoicePushRegistryNotificationIncomingPushReceived,
++                                                                 kTwilioVoicePushRegistryNotificationIncomingPushPayload: pushPayload}];
  
-+    // PATCH (bikeops): iOS requires the call to be reported to CallKit before
-+    // this point; comparing this timestamp with callkit_incoming_reported
-+    // shows whether it was.
-+    // invite_received (logged just before the report is requested) must come
-+    // before this; if it lands after, the report missed the push's run loop.
-+    BikeOpsCallDiag(@"voip_push_completion_called", @{
-+        @"callSid": BikeOpsOrNull(payload.dictionaryPayload[@"twi_call_sid"]),
-+        @"messageType": BikeOpsOrNull(payload.dictionaryPayload[@"twi_message_type"]),
-+    });
-     completion();
+-    completion();
++    // Still unclaimed: no module was listening to report anything (it
++    // finishes the push itself when it is). There is no CXProvider to report
++    // with here, so complete now rather than leave PushKit waiting.
++    BikeOpsPushSettle unclaimed = BikeOpsFinishCurrentPush();
++    if (unclaimed) {
++        unclaimed(@"no_module_listening", nil);
++    }
  }
  
+ - (void)pushRegistry:(PKPushRegistry *)registry
 diff --git a/node_modules/@twilio/voice-react-native-sdk/ios/TwilioVoiceReactNative+CallInvite.m b/node_modules/@twilio/voice-react-native-sdk/ios/TwilioVoiceReactNative+CallInvite.m
-index addde18..f110f18 100644
+index addde18..68e0a73 100644
 --- a/node_modules/@twilio/voice-react-native-sdk/ios/TwilioVoiceReactNative+CallInvite.m
 +++ b/node_modules/@twilio/voice-react-native-sdk/ios/TwilioVoiceReactNative+CallInvite.m
 @@ -5,6 +5,7 @@
@@ -42,7 +62,7 @@ index addde18..f110f18 100644
      self.callInviteMap[callInvite.uuid.UUIDString] = callInvite;
      
      [self reportNewIncomingCall:callInvite];
-@@ -36,7 +42,77 @@ - (void)cancelledCallInviteReceived:(TVOCancelledCallInvite *)cancelledCallInvit
+@@ -36,7 +42,84 @@ - (void)cancelledCallInviteReceived:(TVOCancelledCallInvite *)cancelledCallInvit
              break;
          }
      }
@@ -84,6 +104,9 @@ index addde18..f110f18 100644
 +        callUpdate.hasVideo = NO;
 +
 +        __weak typeof(self) weakSelf = self;
++        // PATCH (bikeops): when this cancel came by VoIP push, the push
++        // completes from this placeholder's report.
++        BikeOpsPushSettle settlePush = BikeOpsClaimCurrentPush();
 +        BikeOpsCallDiag(@"callkit_placeholder_report_requested", @{
 +            @"uuid": placeholderUuid.UUIDString,
 +            @"callSid": BikeOpsOrNull(cancelledCallInvite.callSid),
@@ -96,6 +119,10 @@ index addde18..f110f18 100644
 +                @"callSid": BikeOpsOrNull(cancelledCallInvite.callSid),
 +                @"error": reportError ? (id)(reportError.localizedDescription ?: @"unknown") : (id)[NSNull null],
 +            });
++            if (settlePush) {
++                settlePush(reportError ? @"cancel_placeholder_error" : @"cancel_placeholder",
++                           placeholderUuid.UUIDString);
++            }
 +            if (reportError) {
 +                NSLog(@"Failed to report placeholder call: %@", reportError);
 +                return;
@@ -121,7 +148,7 @@ index addde18..f110f18 100644
      self.cancelledCallInviteMap[uuid] = cancelledCallInvite;
  
      [self sendEventWithName:kTwilioVoiceReactNativeScopeCallInvite
-@@ -50,6 +126,10 @@ - (void)cancelledCallInviteReceived:(TVOCancelledCallInvite *)cancelledCallInvit
+@@ -50,6 +133,10 @@ - (void)cancelledCallInviteReceived:(TVOCancelledCallInvite *)cancelledCallInvit
      
      [self.callInviteMap removeObjectForKey:uuid];
  
@@ -133,7 +160,7 @@ index addde18..f110f18 100644
  }
  
 diff --git a/node_modules/@twilio/voice-react-native-sdk/ios/TwilioVoiceReactNative+CallKit.m b/node_modules/@twilio/voice-react-native-sdk/ios/TwilioVoiceReactNative+CallKit.m
-index adcd790..677be72 100644
+index adcd790..5ecb7e8 100644
 --- a/node_modules/@twilio/voice-react-native-sdk/ios/TwilioVoiceReactNative+CallKit.m
 +++ b/node_modules/@twilio/voice-react-native-sdk/ios/TwilioVoiceReactNative+CallKit.m
 @@ -61,6 +61,12 @@ - (void)initializeCallKitWithConfiguration:(NSDictionary *)configuration {
@@ -149,7 +176,7 @@ index adcd790..677be72 100644
      self.callKitProvider = [[CXProvider alloc] initWithConfiguration:callKitConfiguration];
      [self.callKitProvider setDelegate:self queue:nil];
      self.callKitCallController = [CXCallController new];
-@@ -103,7 +109,21 @@ - (void)reportNewIncomingCall:(TVOCallInvite *)callInvite {
+@@ -103,7 +109,30 @@ - (void)reportNewIncomingCall:(TVOCallInvite *)callInvite {
      callUpdate.supportsUngrouping = NO;
      callUpdate.hasVideo = NO;
  
@@ -161,6 +188,10 @@ index adcd790..677be72 100644
 +        @"uuid": BikeOpsOrNull(callInvite.uuid.UUIDString),
 +        @"callSid": BikeOpsOrNull(callInvite.callSid),
 +    });
++    // PATCH (bikeops): the VoIP push that delivered this invite completes
++    // only once CallKit has confirmed or refused this report (see
++    // BikeOpsBeginPush). Nil when the invite didn't come from a push.
++    BikeOpsPushSettle settlePush = BikeOpsClaimCurrentPush();
      [self.callKitProvider reportNewIncomingCallWithUUID:callInvite.uuid update:callUpdate completion:^(NSError *error) {
 +        BikeOpsCallDiag(@"callkit_incoming_reported", @{
 +            @"uuid": BikeOpsOrNull(callInvite.uuid.UUIDString),
@@ -168,10 +199,15 @@ index adcd790..677be72 100644
 +            @"error": error ? (id)(error.localizedDescription ?: @"unknown") : (id)[NSNull null],
 +            @"errorCode": error ? (id)@(error.code) : (id)[NSNull null],
 +        });
++        if (settlePush) {
++            // A report error still settles: the report was made, and holding
++            // the push open would not make CallKit accept it.
++            settlePush(error ? @"report_error" : @"reported", callInvite.uuid.UUIDString);
++        }
          if (!error) {
              NSLog(@"Incoming call successfully reported.");
          } else {
-@@ -114,13 +134,22 @@ - (void)reportNewIncomingCall:(TVOCallInvite *)callInvite {
+@@ -114,13 +143,22 @@ - (void)reportNewIncomingCall:(TVOCallInvite *)callInvite {
  
  - (void)answerCallInvite:(NSUUID *)uuid
                completion:(void(^)(BOOL success))completionHandler {
@@ -195,7 +231,7 @@ index adcd790..677be72 100644
          } else {
              NSLog(@"Answer-call transaction successfully done");
          }
-@@ -157,6 +186,10 @@ - (void)makeCallWithAccessToken:(NSString *)accessToken
+@@ -157,6 +195,10 @@ - (void)makeCallWithAccessToken:(NSString *)accessToken
      CXTransaction *transaction = [[CXTransaction alloc] initWithAction:startCallAction];
  
      [self.callKitCallController requestTransaction:transaction completion:^(NSError *error) {
@@ -206,7 +242,7 @@ index adcd790..677be72 100644
          if (error) {
              NSLog(@"StartCallAction transaction request failed: %@", [error localizedDescription]);
          } else {
-@@ -188,15 +221,31 @@ - (void)performVoiceCallWithUUID:(NSUUID *)uuid
+@@ -188,15 +230,31 @@ - (void)performVoiceCallWithUUID:(NSUUID *)uuid
      if (call) {
          self.callMap[call.uuid.UUIDString] = call;
          self.callPromiseResolver([self callInfo:call]);
@@ -241,7 +277,7 @@ index adcd790..677be72 100644
      TVOAcceptOptions *acceptOptions = [TVOAcceptOptions optionsWithCallInvite:callInvite block:^(TVOAcceptOptionsBuilder *builder) {
          builder.uuid = uuid;
          builder.callMessageDelegate = self;
-@@ -204,8 +253,18 @@ - (void)performAnswerVoiceCallWithUUID:(NSUUID *)uuid
+@@ -204,8 +262,18 @@ - (void)performAnswerVoiceCallWithUUID:(NSUUID *)uuid
  
      TVOCall *call = [callInvite acceptWithOptions:acceptOptions delegate:self];
  
@@ -261,7 +297,7 @@ index adcd790..677be72 100644
      } else {
          self.callMap[call.uuid.UUIDString] = call;
      }
-@@ -236,22 +295,54 @@ - (void)updateCall:(NSString *)uuid callerHandle:(NSString *)handle {
+@@ -236,22 +304,54 @@ - (void)updateCall:(NSString *)uuid callerHandle:(NSString *)handle {
  #pragma mark - CXProviderDelegate
  
  - (void)providerDidReset:(CXProvider *)provider {
@@ -316,7 +352,7 @@ index adcd790..677be72 100644
      if (self.callMap[action.callUUID.UUIDString]) {
          TVOCall *call = self.callMap[action.callUUID.UUIDString];
          [call disconnect];
-@@ -264,12 +355,18 @@ - (void)provider:(CXProvider *)provider performEndCallAction:(CXEndCallAction *)
+@@ -264,12 +364,18 @@ - (void)provider:(CXProvider *)provider performEndCallAction:(CXEndCallAction *)
                               kTwilioVoiceReactNativeCallInviteEventKeyCallSid: callInvite.callSid,
                               kTwilioVoiceReactNativeEventKeyCallInvite: [self callInviteInfo:callInvite]}];
          [self.callInviteMap removeObjectForKey:action.callUUID.UUIDString];
@@ -335,7 +371,7 @@ index adcd790..677be72 100644
      [TwilioVoiceReactNative twilioAudioDevice].enabled = NO;
      [TwilioVoiceReactNative twilioAudioDevice].block();
  
-@@ -287,9 +384,18 @@ - (void)provider:(CXProvider *)provider performStartCallAction:(CXStartCallActio
+@@ -287,9 +393,18 @@ - (void)provider:(CXProvider *)provider performStartCallAction:(CXStartCallActio
      }];
      
      [action fulfill];
@@ -354,7 +390,7 @@ index adcd790..677be72 100644
      [TwilioVoiceReactNative twilioAudioDevice].enabled = NO;
      [TwilioVoiceReactNative twilioAudioDevice].block();
      
-@@ -302,6 +408,10 @@ - (void)provider:(CXProvider *)provider performAnswerCallAction:(CXAnswerCallAct
+@@ -302,6 +417,10 @@ - (void)provider:(CXProvider *)provider performAnswerCallAction:(CXAnswerCallAct
      }];
          
      [action fulfill];
@@ -365,7 +401,7 @@ index adcd790..677be72 100644
  }
  
  - (void)provider:(CXProvider *)provider performSetHeldCallAction:(CXSetHeldCallAction *)action {
-@@ -337,6 +447,7 @@ - (void)provider:(CXProvider *)provider performPlayDTMFCallAction:(CXPlayDTMFCal
+@@ -337,6 +456,7 @@ - (void)provider:(CXProvider *)provider performPlayDTMFCallAction:(CXPlayDTMFCal
  #pragma mark - TVOCallDelegate
  
  - (void)callDidStartRinging:(TVOCall *)call {
@@ -373,7 +409,7 @@ index adcd790..677be72 100644
      [self playRingback];
  
      [self sendEventWithName:kTwilioVoiceReactNativeScopeCall
-@@ -345,6 +456,11 @@ - (void)callDidStartRinging:(TVOCall *)call {
+@@ -345,6 +465,11 @@ - (void)callDidStartRinging:(TVOCall *)call {
  }
  
  - (void)callDidConnect:(TVOCall *)call {
@@ -385,7 +421,7 @@ index adcd790..677be72 100644
      self.callConnectMap[call.uuid.UUIDString] = [self getSimplifiedISO8601FormattedTimestamp:[NSDate date]];
  
      [self stopRingback];
-@@ -353,13 +469,17 @@ - (void)callDidConnect:(TVOCall *)call {
+@@ -353,13 +478,17 @@ - (void)callDidConnect:(TVOCall *)call {
                         body:@{kTwilioVoiceReactNativeVoiceEventType: kTwilioVoiceReactNativeCallEventConnected,
                                kTwilioVoiceReactNativeEventKeyCall: [self callInfo:call]}];
  
@@ -407,7 +443,7 @@ index adcd790..677be72 100644
      NSDictionary *messageBody = [NSDictionary dictionary];
      if (error) {
          messageBody = @{kTwilioVoiceReactNativeVoiceEventType: kTwilioVoiceReactNativeCallEventDisconnected,
-@@ -373,6 +493,11 @@ - (void)call:(TVOCall *)call didDisconnectWithError:(NSError *)error {
+@@ -373,6 +502,11 @@ - (void)call:(TVOCall *)call didDisconnectWithError:(NSError *)error {
      
      [self sendEventWithName:kTwilioVoiceReactNativeScopeCall body:messageBody];
  
@@ -419,7 +455,7 @@ index adcd790..677be72 100644
      if (!self.userInitiatedDisconnect) {
          CXCallEndedReason reason = CXCallEndedReasonRemoteEnded;
          if (error) {
-@@ -386,16 +511,20 @@ - (void)call:(TVOCall *)call didDisconnectWithError:(NSError *)error {
+@@ -386,16 +520,20 @@ - (void)call:(TVOCall *)call didDisconnectWithError:(NSError *)error {
  }
  
  - (void)call:(TVOCall *)call didFailToConnectWithError:(NSError *)error {
@@ -444,7 +480,7 @@ index adcd790..677be72 100644
      [self.callKitProvider reportCallWithUUID:call.uuid endedAtDate:[NSDate date] reason:CXCallEndedReasonFailed];
      
      [self callDisconnected:call];
-@@ -419,6 +548,11 @@ - (void)callDisconnected:(TVOCall *)call {
+@@ -419,6 +557,11 @@ - (void)callDisconnected:(TVOCall *)call {
  }
  
  - (void)call:(TVOCall *)call isReconnectingWithError:(NSError *)error {
@@ -456,7 +492,7 @@ index adcd790..677be72 100644
      [self sendEventWithName:kTwilioVoiceReactNativeScopeCall
                         body:@{kTwilioVoiceReactNativeVoiceEventType: kTwilioVoiceReactNativeCallEventReconnecting,
                                kTwilioVoiceReactNativeEventKeyCall: [self callInfo:call],
-@@ -427,6 +561,7 @@ - (void)call:(TVOCall *)call isReconnectingWithError:(NSError *)error {
+@@ -427,6 +570,7 @@ - (void)call:(TVOCall *)call isReconnectingWithError:(NSError *)error {
  }
  
  - (void)callDidReconnect:(TVOCall *)call {
@@ -465,10 +501,10 @@ index adcd790..677be72 100644
                         body:@{kTwilioVoiceReactNativeVoiceEventType: kTwilioVoiceReactNativeCallEventReconnected,
                                kTwilioVoiceReactNativeEventKeyCall: [self callInfo:call]}];
 diff --git a/node_modules/@twilio/voice-react-native-sdk/ios/TwilioVoiceReactNative.h b/node_modules/@twilio/voice-react-native-sdk/ios/TwilioVoiceReactNative.h
-index 93105f9..7ba614b 100644
+index 93105f9..f4fd1f6 100644
 --- a/node_modules/@twilio/voice-react-native-sdk/ios/TwilioVoiceReactNative.h
 +++ b/node_modules/@twilio/voice-react-native-sdk/ios/TwilioVoiceReactNative.h
-@@ -22,6 +22,49 @@ FOUNDATION_EXPORT NSString * const kTwilioVoiceReactNativeEventKeyCall;
+@@ -22,6 +22,71 @@ FOUNDATION_EXPORT NSString * const kTwilioVoiceReactNativeEventKeyCall;
  FOUNDATION_EXPORT NSString * const kTwilioVoiceReactNativeEventKeyCallInvite;
  FOUNDATION_EXPORT NSString * const kTwilioVoiceReactNativeEventKeyCancelledCallInvite;
  
@@ -515,14 +551,36 @@ index 93105f9..7ba614b 100644
 +FOUNDATION_EXPORT void BikeOpsSettleCallCompletion(NSUUID *uuid, BOOL success, NSString *reason);
 +FOUNDATION_EXPORT void BikeOpsSettleAllCallCompletions(NSString *reason);
 +
++// PATCH (bikeops) — PushKit completion.
++//
++// Apple requires every VoIP push to report a call to CallKit before the
++// push's completion handler runs. Upstream called it straight after asking
++// CallKit to report, 21-208 ms before CallKit confirmed (Phase 0C). Now each
++// push gets a once-only settle block: the CallKit report the push causes
++// claims it and calls it from CallKit's report completion, success or
++// error. A push that reports nothing (malformed, a cancel or duplicate with
++// no new invite) gets a placeholder report, or a re-report of the call it
++// duplicates, and settles from that. Nothing waits for JS, Twilio's
++// connection or media. A watchdog settles any push still open after
++// kBikeOpsPushWatchdogSeconds, so the handler can never be left uncalled.
++typedef void (^BikeOpsPushSettle)(NSString *path, NSString *uuid);
++// Starts a push and makes it current. Main thread (PushKit's queue).
++FOUNDATION_EXPORT void BikeOpsBeginPush(NSDictionary *payload, void (^completion)(void));
++// The current push's settle block, at most once per push; nil if there is no
++// current push or it was already claimed. Main thread.
++FOUNDATION_EXPORT BikeOpsPushSettle BikeOpsClaimCurrentPush(void);
++// Ends the current push's synchronous handling; returns its settle block if
++// nothing claimed it, else nil. Main thread.
++FOUNDATION_EXPORT BikeOpsPushSettle BikeOpsFinishCurrentPush(void);
++
  @interface TwilioVoiceReactNative : RCTEventEmitter <RCTBridgeModule>
  
  @property (nonatomic, readonly, strong) NSMutableDictionary<NSString *, TVOCall *> *callMap;
 diff --git a/node_modules/@twilio/voice-react-native-sdk/ios/TwilioVoiceReactNative.m b/node_modules/@twilio/voice-react-native-sdk/ios/TwilioVoiceReactNative.m
-index 9832b50..5b21e13 100644
+index 9832b50..441560b 100644
 --- a/node_modules/@twilio/voice-react-native-sdk/ios/TwilioVoiceReactNative.m
 +++ b/node_modules/@twilio/voice-react-native-sdk/ios/TwilioVoiceReactNative.m
-@@ -27,6 +27,291 @@
+@@ -27,6 +27,387 @@
  static TVODefaultAudioDevice *sTwilioAudioDevice;
  
  @import TwilioVoice;
@@ -747,6 +805,102 @@ index 9832b50..5b21e13 100644
 +    return nil;
 +}
 +
++#pragma mark - PATCH (bikeops) PushKit completion
++
++static const NSTimeInterval kBikeOpsPushWatchdogSeconds = 8;
++static NSInteger sBikeOpsPushSequence = 0;
++
++// One VoIP push. Settled exactly once, from whichever path gets there first.
++@interface BikeOpsPush : NSObject
++@property (nonatomic, assign) NSInteger sequence;
++@property (nonatomic, copy) NSString *callSid;
++@property (nonatomic, copy) NSString *messageType;
++@property (nonatomic, assign) BOOL claimed;
++@property (nonatomic, assign) BOOL settled;
++@property (nonatomic, copy) void (^completion)(void);
++@end
++
++@implementation BikeOpsPush
++- (void)settleWithPath:(NSString *)path uuid:(NSString *)uuid {
++    void (^completion)(void) = nil;
++    @synchronized (self) {
++        if (self.settled) {
++            // A second settle is the proof the once-only guard was needed.
++            BikeOpsCallDiag(@"voip_push_completion_duplicate", @{
++                @"push": @(self.sequence),
++                @"callSid": BikeOpsOrNull(self.callSid),
++                @"path": path ?: @"",
++            });
++            return;
++        }
++        self.settled = YES;
++        completion = self.completion;
++        self.completion = nil;
++    }
++    // Same event name as before, so traces stay comparable; the path says
++    // which report (if any) it waited for.
++    BikeOpsCallDiag(@"voip_push_completion_called", @{
++        @"push": @(self.sequence),
++        @"callSid": BikeOpsOrNull(self.callSid),
++        @"messageType": BikeOpsOrNull(self.messageType),
++        @"path": path ?: @"",
++        @"uuid": BikeOpsOrNull(uuid),
++    });
++    if (completion) {
++        completion();
++    }
++}
++- (BikeOpsPushSettle)settleBlock {
++    // Holds the push strongly, so it lives until its report settles it.
++    BikeOpsPush *push = self;
++    return [^(NSString *path, NSString *uuid) {
++        [push settleWithPath:path uuid:uuid];
++    } copy];
++}
++@end
++
++static BikeOpsPush *sBikeOpsCurrentPush;
++
++void BikeOpsBeginPush(NSDictionary *payload, void (^completion)(void)) {
++    BikeOpsPush *push = [BikeOpsPush new];
++    push.sequence = ++sBikeOpsPushSequence;
++    id callSid = payload[@"twi_call_sid"];
++    id messageType = payload[@"twi_message_type"];
++    push.callSid = [callSid isKindOfClass:[NSString class]] ? callSid : nil;
++    push.messageType = [messageType isKindOfClass:[NSString class]] ? messageType : nil;
++    push.completion = completion;
++    sBikeOpsCurrentPush = push;
++
++    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(kBikeOpsPushWatchdogSeconds * NSEC_PER_SEC)),
++                   dispatch_get_main_queue(), ^{
++        BOOL open;
++        @synchronized (push) {
++            open = !push.settled;
++        }
++        if (open) {
++            [push settleWithPath:@"watchdog" uuid:nil];
++        }
++        if (sBikeOpsCurrentPush == push) {
++            sBikeOpsCurrentPush = nil;
++        }
++    });
++}
++
++BikeOpsPushSettle BikeOpsClaimCurrentPush(void) {
++    BikeOpsPush *push = sBikeOpsCurrentPush;
++    if (!push || push.claimed) {
++        return nil;
++    }
++    push.claimed = YES;
++    return [push settleBlock];
++}
++
++BikeOpsPushSettle BikeOpsFinishCurrentPush(void) {
++    BikeOpsPushSettle unclaimed = BikeOpsClaimCurrentPush();
++    sBikeOpsCurrentPush = nil;
++    return unclaimed;
++}
++
 +#pragma mark - PATCH (bikeops) per-call completions
 +
 +static NSMutableDictionary<NSString *, void (^)(BOOL)> *sBikeOpsCallCompletions;
@@ -814,7 +968,7 @@ index 9832b50..5b21e13 100644
  
  #pragma mark - Custom AVRoutePickerView Implementation
  
-@@ -118,6 +403,22 @@ - (void)subscribeToNotifications {
+@@ -118,6 +499,22 @@ - (void)subscribeToNotifications {
                                               selector:@selector(handleRouteChange:)
                                                   name:AVAudioSessionRouteChangeNotification
                                                 object:nil];
@@ -837,18 +991,83 @@ index 9832b50..5b21e13 100644
  }
  
  - (void)dealloc {
-@@ -134,6 +435,10 @@ - (void)handlePushRegistryNotification:(NSNotification *)notification {
+@@ -134,8 +531,74 @@ - (void)handlePushRegistryNotification:(NSNotification *)notification {
          return;
      } else if ([type isEqualToString:kTwilioVoicePushRegistryNotificationIncomingPushReceived]) {
          NSDictionary *payload = eventBody[kTwilioVoicePushRegistryNotificationIncomingPushPayload];
+-        [TwilioVoiceSDK handleNotification:payload delegate:self delegateQueue:nil callMessageDelegate:self];
 +        BikeOpsCallDiag(@"voip_push_received", @{
 +            @"callSid": BikeOpsOrNull(payload[@"twi_call_sid"]),
 +            @"messageType": BikeOpsOrNull(payload[@"twi_message_type"]),
 +        });
-         [TwilioVoiceSDK handleNotification:payload delegate:self delegateQueue:nil callMessageDelegate:self];
++        BOOL handled = [TwilioVoiceSDK handleNotification:payload delegate:self delegateQueue:nil callMessageDelegate:self];
++        // PATCH (bikeops): a new invite claimed the push and settles it from
++        // CallKit's report completion. Nothing claimed it: still report, so
++        // the push meets Apple's rule, then settle from that report.
++        BikeOpsPushSettle unclaimed = BikeOpsFinishCurrentPush();
++        if (unclaimed) {
++            [self bikeopsReportForUnclaimedPush:payload handled:handled settle:unclaimed];
++        }
++    }
++}
++
++// PATCH (bikeops): a push that produced no new CallKit report. A duplicate
++// of a call already on screen re-reports that call's UUID (CallKit answers
++// "already exists" and shows nothing new); anything else (malformed, not
++// Twilio's, a cancel with nothing to cancel) reports a placeholder and ends
++// it at once. Settled from the report's completion either way.
++- (void)bikeopsReportForUnclaimedPush:(NSDictionary *)payload
++                              handled:(BOOL)handled
++                               settle:(BikeOpsPushSettle)settle {
++    id sidValue = payload[@"twi_call_sid"];
++    NSString *callSid = [sidValue isKindOfClass:[NSString class]] ? sidValue : nil;
++    NSString *existing = nil;
++    if (callSid) {
++        for (NSString *uuidKey in [self.callInviteMap allKeys]) {
++            if ([self.callInviteMap[uuidKey].callSid isEqualToString:callSid]) {
++                existing = uuidKey;
++                break;
++            }
++        }
++        if (!existing) {
++            for (NSString *uuidKey in [self.callMap allKeys]) {
++                if ([self.callMap[uuidKey].sid isEqualToString:callSid]) {
++                    existing = uuidKey;
++                    break;
++                }
++            }
++        }
      }
++
++    NSUUID *uuid = existing ? [[NSUUID alloc] initWithUUIDString:existing] : [NSUUID UUID];
++    NSString *path = existing ? @"duplicate_rereported" : (handled ? @"placeholder" : @"placeholder_unhandled_payload");
++    CXCallUpdate *update = [[CXCallUpdate alloc] init];
++    update.remoteHandle = [[CXHandle alloc] initWithType:CXHandleTypeGeneric value:@"Unknown Caller"];
++    update.hasVideo = NO;
++    BikeOpsCallDiag(@"callkit_push_report_requested", @{
++        @"uuid": uuid.UUIDString,
++        @"callSid": BikeOpsOrNull(callSid),
++        @"path": path,
++    });
++    __weak typeof(self) weakSelf = self;
++    [self.callKitProvider reportNewIncomingCallWithUUID:uuid update:update completion:^(NSError *error) {
++        BikeOpsCallDiag(@"callkit_push_reported", @{
++            @"uuid": uuid.UUIDString,
++            @"path": path,
++            @"error": error ? (id)(error.localizedDescription ?: @"unknown") : (id)[NSNull null],
++            @"errorCode": error ? (id)@(error.code) : (id)[NSNull null],
++        });
++        if (!existing && !error) {
++            [weakSelf.callKitProvider reportCallWithUUID:uuid
++                                             endedAtDate:nil
++                                                  reason:CXCallEndedReasonFailed];
++        }
++        settle(error ? [path stringByAppendingString:@"_error"] : path, uuid.UUIDString);
++    }];
  }
-@@ -143,6 +448,11 @@ + (TVODefaultAudioDevice *)twilioAudioDevice {
+ 
+ + (TVODefaultAudioDevice *)twilioAudioDevice {
+@@ -143,6 +606,11 @@ + (TVODefaultAudioDevice *)twilioAudioDevice {
  }
  
  - (void)handleRouteChange:(NSNotification *)notification {
@@ -860,7 +1079,7 @@ index 9832b50..5b21e13 100644
      [self availableAudioDevices];
  
      NSMutableArray *nativeAudioDeviceInfos = [NSMutableArray array];
-@@ -439,6 +749,40 @@ - (void)sendEventWithName:(NSString *)eventName body:(id)body {
+@@ -439,6 +907,40 @@ - (void)sendEventWithName:(NSString *)eventName body:(id)body {
      resolve(TwilioVoiceSDK.sdkVersion);
  }
  
