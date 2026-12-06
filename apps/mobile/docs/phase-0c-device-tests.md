@@ -101,7 +101,7 @@ Run these first, in order, on build 202604071267. Each needs only the phone and 
 - **Steps:** Settings → Privacy & Security → Microphone → turn BikeOps off. (iOS closes the app.) Open BikeOps and go to the Calls tab. Then call the shop.
 - **Expected:**
   - The Calls tab shows "Microphone access is off — this phone won't ring for calls"; tapping it opens Settings.
-  - This phone does **not** ring. With no other staff phone signed in, the caller goes to voicemail within a few seconds.
+  - This phone does **not** ring. Other signed-in staff phones still ring. With none, the caller still reaches voicemail: straight away, or after the 20 s ring if Twilio waits it out. Note which, since it hasn't been measured yet.
 - **Then:** turn the microphone back on, return to the app (no restart needed if iOS didn't end it). The banner goes away within a few seconds, and the next call rings.
 - **Failure:** the phone rings while access is off; the caller hears ringing with nobody able to answer; the banner stays after access is restored.
 
