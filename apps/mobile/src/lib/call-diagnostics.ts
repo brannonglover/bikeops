@@ -5,6 +5,7 @@ import { api } from "@/lib/api";
 import {
   classifyAudioHealth,
   totalPackets,
+  worseOf,
   type AudioHealth,
   type AudioHealthReason,
   type DirectionHealth,
@@ -69,6 +70,8 @@ type AudioTracking = {
   requestedAt: number | null;
   sessionActivatedAt: number | null;
   deviceEnabled: boolean;
+  /** When the native layer last reported the device's state. */
+  deviceReportedAt: number | null;
   connectedAt: number | null;
   samples: MediaSample[];
   /** When getStats() began failing, while every read since has failed. */
@@ -174,6 +177,7 @@ function newAudioTracking(): AudioTracking {
     requestedAt: null,
     sessionActivatedAt: null,
     deviceEnabled: false,
+    deviceReportedAt: null,
     connectedAt: null,
     samples: [],
     statsUnavailableSince: null,
@@ -375,6 +379,7 @@ function updateAudio(trace: Trace, name: string, at: number, data?: Record<strin
       break;
     case "audio_device_enabled":
       audio.deviceEnabled = data?.enabled === true;
+      audio.deviceReportedAt = at;
       break;
     case "audio_session_deactivated":
       audio.sessionActivatedAt = null;
@@ -392,23 +397,18 @@ function updateAudio(trace: Trace, name: string, at: number, data?: Record<strin
   evaluateAudioHealth(trace, at);
 }
 
-/** Worse first: what the trace's worst-seen health is judged by. */
-const HEALTH_SEVERITY: Record<AudioHealth, number> = {
-  failed: 5,
-  degraded: 4,
-  activating: 3,
-  ready: 2,
-  verified: 1,
-  inactive: 0,
-};
-
 function evaluateAudioHealth(trace: Trace, at: number): void {
+  // Health describes the call while it lasts. Once it has ended, the session
+  // deactivating is the normal teardown, not a failure, and must not become
+  // the call's verdict or its worst health.
+  if (trace.endedAt !== null && at >= trace.endedAt) return;
   const audio = trace.audio;
   const next = classifyAudioHealth({
     now: at,
     audioRequestedAt: audio.requestedAt,
     audioSessionActivatedAt: audio.sessionActivatedAt,
     audioDeviceEnabled: audio.deviceEnabled,
+    audioDeviceReportedAt: audio.deviceReportedAt ?? null,
     sessionTracked: Platform.OS === "ios",
     connectedAt: audio.connectedAt,
     samples: audio.samples,
@@ -427,17 +427,14 @@ function evaluateAudioHealth(trace: Trace, at: number): void {
   audio.reason = next.reason;
   audio.inbound = next.inbound;
   audio.outbound = next.outbound;
-  // "activating" is a normal step, not a finding; only rank it once it
-  // turns into something worse.
-  if (
-    next.health !== "inactive" &&
-    next.health !== "activating" &&
-    (audio.worstHealth === null ||
-      HEALTH_SEVERITY[next.health] > HEALTH_SEVERITY[audio.worstHealth])
-  ) {
-    audio.worstHealth = next.health;
-    audio.worstReason = next.reason;
-  }
+  const worst = worseOf(
+    audio.worstHealth && audio.worstReason
+      ? { health: audio.worstHealth, reason: audio.worstReason }
+      : null,
+    next
+  );
+  audio.worstHealth = worst?.health ?? null;
+  audio.worstReason = worst?.reason ?? null;
   pushEvent(trace, {
     name: "audio_health_changed",
     t: at,

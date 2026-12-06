@@ -34,6 +34,7 @@ export type AudioHealth = "inactive" | "activating" | "ready" | "verified" | "de
 export type AudioHealthReason =
   | "no_call_audio_requested"
   | "waiting_for_audio_session"
+  | "waiting_for_audio_device"
   | "audio_session_not_activated"
   | "audio_device_disabled"
   | "waiting_for_media_samples"
@@ -79,6 +80,13 @@ export type AudioHealthInput = {
   audioSessionActivatedAt: number | null;
   /** Whether Twilio's audio device is enabled, as last reported natively. */
   audioDeviceEnabled: boolean;
+  /**
+   * When the native layer last reported the audio device's state, enabled or
+   * not. A report after the session activated is the device's real state; no
+   * report since then means Twilio simply hasn't switched it on yet.
+   * Optional for callers that don't track it (treated as never reported).
+   */
+  audioDeviceReportedAt?: number | null;
   /** False where session activation can't be observed; it is then assumed. */
   sessionTracked: boolean;
   /** When the SDK reported Connected. Null while still connecting. */
@@ -109,6 +117,13 @@ export type AudioHealthResult = {
 export const AUDIO_ACTIVATION_TIMEOUT_MS = 5_000;
 
 /**
+ * How long after the session activates Twilio may take to enable its audio
+ * device. Natively the two land 0-1 ms apart (Phase 0C), but JS can evaluate
+ * between them; this keeps that gap "activating" instead of "failed".
+ */
+export const AUDIO_DEVICE_GRACE_MS = 2_000;
+
+/**
  * The span of samples a verdict is drawn from. Long enough that a counter
  * read twice in quick succession can't look stalled, short enough that a
  * call that loses audio is noticed within seconds.
@@ -136,6 +151,7 @@ export function classifyAudioHealth(input: AudioHealthInput): AudioHealthResult 
     audioRequestedAt,
     audioSessionActivatedAt,
     audioDeviceEnabled,
+    audioDeviceReportedAt = null,
     sessionTracked,
     connectedAt,
     samples,
@@ -156,6 +172,16 @@ export function classifyAudioHealth(input: AudioHealthInput): AudioHealthResult 
   }
 
   if (sessionTracked && !audioDeviceEnabled) {
+    // Not enabled yet, with no report since the session came up, and still
+    // inside the grace period: a normal step between two native events.
+    // A device reported off after activation, or never switched on within
+    // the grace period, is a real failure and is never suppressed.
+    const activatedAt = audioSessionActivatedAt as number;
+    const reportedSinceActivation =
+      audioDeviceReportedAt != null && audioDeviceReportedAt >= activatedAt;
+    if (!reportedSinceActivation && now - activatedAt < AUDIO_DEVICE_GRACE_MS) {
+      return { health: "activating", reason: "waiting_for_audio_device", ...unknown };
+    }
     return { health: "failed", reason: "audio_device_disabled", ...unknown };
   }
 
@@ -194,6 +220,33 @@ export function classifyAudioHealth(input: AudioHealthInput): AudioHealthResult 
     reason: absent ? "stats_unavailable" : "waiting_for_media_samples",
     ...directions,
   };
+}
+
+/** Worse first: what a call's worst-seen health is judged by. */
+const HEALTH_SEVERITY: Record<AudioHealth, number> = {
+  failed: 5,
+  degraded: 4,
+  activating: 3,
+  ready: 2,
+  verified: 1,
+  inactive: 0,
+};
+
+/**
+ * The worse of a call's worst health so far and a new verdict. "inactive"
+ * and "activating" are normal steps, never findings: they are not ranked, so
+ * the gap between the session activating and the device switching on can't
+ * become a call's lasting verdict. Real failures still rank, and stay.
+ */
+export function worseOf(
+  worst: { health: AudioHealth; reason: AudioHealthReason } | null,
+  next: { health: AudioHealth; reason: AudioHealthReason }
+): { health: AudioHealth; reason: AudioHealthReason } | null {
+  if (next.health === "inactive" || next.health === "activating") return worst;
+  if (worst === null || HEALTH_SEVERITY[next.health] > HEALTH_SEVERITY[worst.health]) {
+    return { health: next.health, reason: next.reason };
+  }
+  return worst;
 }
 
 type Direction = "received" | "sent";

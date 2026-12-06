@@ -6,11 +6,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   AUDIO_ACTIVATION_TIMEOUT_MS,
+  AUDIO_DEVICE_GRACE_MS,
   MEDIA_WINDOW_MS,
   STALL_WINDOW_MS,
   classifyAudioHealth,
   mediaFlow,
   sampleFromStatsReport,
+  worseOf,
   type AudioHealthInput,
   type MediaSample,
 } from "./call-health";
@@ -67,11 +69,93 @@ test("activating while the session is pending, failed once it overruns", () => {
   assert.deepEqual(overdue, { health: "failed", reason: "audio_session_not_activated" });
 });
 
-test("an active session with Twilio's audio device off is a failure", () => {
-  const result = verdict(
-    input({ audioRequestedAt: T0, audioSessionActivatedAt: T0 + 300, audioDeviceEnabled: false })
+test("the device not yet on, just after the session activates, is still activating", () => {
+  const base = { audioRequestedAt: T0, audioSessionActivatedAt: T0 + 300, audioDeviceEnabled: false };
+  assert.deepEqual(verdict(input({ ...base, now: T0 + 300 })), {
+    health: "activating",
+    reason: "waiting_for_audio_device",
+  });
+  assert.deepEqual(verdict(input({ ...base, now: T0 + 300 + AUDIO_DEVICE_GRACE_MS - 1 })), {
+    health: "activating",
+    reason: "waiting_for_audio_device",
+  });
+});
+
+test("genuine device failures are not suppressed", () => {
+  // Never switched on within the grace period.
+  const base = { audioRequestedAt: T0, audioSessionActivatedAt: T0 + 300, audioDeviceEnabled: false };
+  assert.deepEqual(verdict(input({ ...base, now: T0 + 300 + AUDIO_DEVICE_GRACE_MS })), {
+    health: "failed",
+    reason: "audio_device_disabled",
+  });
+  // Reported off after the session activated: failed at once, grace or not.
+  assert.deepEqual(verdict(input({ ...base, now: T0 + 400, audioDeviceReportedAt: T0 + 350 })), {
+    health: "failed",
+    reason: "audio_device_disabled",
+  });
+  // Switched off mid-call, long after it was on.
+  assert.deepEqual(
+    verdict(
+      input({
+        ...base,
+        connectedAt: T0 + 1_100,
+        now: T0 + 20_000,
+        audioDeviceReportedAt: T0 + 19_000,
+      })
+    ),
+    { health: "failed", reason: "audio_device_disabled" }
   );
-  assert.deepEqual(result, { health: "failed", reason: "audio_device_disabled" });
+  // A report from before this activation doesn't count as one after it.
+  assert.equal(
+    classifyAudioHealth(input({ ...base, now: T0 + 301, audioDeviceReportedAt: T0 - 5_000 })).health,
+    "activating"
+  );
+});
+
+test("regression: the Phase 0C native event order ends verified, worst never failed", () => {
+  // Observed on device (18:12:25 call): answer fulfilled, session activated
+  // at +273 ms, device enabled at +273/274 ms, Connected at +1146 ms, then
+  // media. JS evaluated after each event, so it saw the session active with
+  // the device still off, and the old classifier pinned worst = failed.
+  const timeline: { at: number; patch: Partial<AudioHealthInput> }[] = [
+    { at: T0, patch: { audioRequestedAt: T0 } },
+    { at: T0 + 273, patch: { audioSessionActivatedAt: T0 + 273 } },
+    { at: T0 + 274, patch: { audioDeviceEnabled: true, audioDeviceReportedAt: T0 + 274 } },
+    { at: T0 + 1_146, patch: { connectedAt: T0 + 1_146 } },
+  ];
+  let state = input({});
+  let worst: ReturnType<typeof worseOf> = null;
+  const seen: string[] = [];
+  for (const { at, patch } of timeline) {
+    state = { ...state, ...patch, now: at };
+    const v = classifyAudioHealth(state);
+    seen.push(`${v.health}:${v.reason}`);
+    worst = worseOf(worst, v);
+  }
+  const media = Array.from({ length: 6 }, (_, i) =>
+    sample(T0 + 2_000 + i * 1000, i * 50, i * 50)
+  );
+  state = { ...state, samples: media, now: T0 + 7_000 };
+  const final = classifyAudioHealth(state);
+  worst = worseOf(worst, final);
+
+  assert.deepEqual(seen, [
+    "activating:waiting_for_audio_session",
+    "activating:waiting_for_audio_device",
+    "ready:waiting_for_media_samples",
+    "ready:waiting_for_media_samples",
+  ]);
+  assert.equal(final.health, "verified");
+  assert.deepEqual(worst, { health: "ready", reason: "waiting_for_media_samples" });
+});
+
+test("worseOf ranks real findings, never the transitional steps", () => {
+  assert.equal(worseOf(null, { health: "activating", reason: "waiting_for_audio_device" }), null);
+  assert.equal(worseOf(null, { health: "inactive", reason: "no_call_audio_requested" }), null);
+  const failed = { health: "failed", reason: "audio_device_disabled" } as const;
+  assert.deepEqual(worseOf({ health: "verified", reason: "media_flowing" }, failed), failed);
+  // A real failure stays the worst even after the call recovers.
+  assert.deepEqual(worseOf(failed, { health: "verified", reason: "media_flowing" }), failed);
 });
 
 test("ready until there is a full window of samples", () => {
