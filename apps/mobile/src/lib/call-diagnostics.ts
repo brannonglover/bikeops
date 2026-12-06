@@ -4,6 +4,7 @@ import { documentDirectory, readAsStringAsync, writeAsStringAsync } from "expo-f
 import { api } from "@/lib/api";
 import {
   classifyAudioHealth,
+  totalPackets,
   type AudioHealth,
   type AudioHealthReason,
   type DirectionHealth,
@@ -519,7 +520,14 @@ export function recordMediaSample(ids: CallIds, sample: MediaSample): void {
       name: "media_sample",
       t: sample.t,
       source: "js",
-      data: { rx: sample.packetsReceived, tx: sample.packetsSent },
+      // Totals across streams; null means the report had no counters for
+      // that direction (no evidence), as opposed to a real reading of 0.
+      data: {
+        rx: totalPackets(sample.received),
+        tx: totalPackets(sample.sent),
+        rxStreams: sample.received ? Object.keys(sample.received).length : 0,
+        txStreams: sample.sent ? Object.keys(sample.sent).length : 0,
+      },
     });
     evaluateAudioHealth(trace, sample.t);
   } catch {

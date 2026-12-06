@@ -8,10 +8,11 @@
  * second question from what can be observed — the session activating (native
  * diagnostics, iOS only) and packet counters from Call.getStats().
  *
- * Packets, not audio levels, decide health. A caller who says nothing still
- * sends packets, so silence is never mistaken for a broken call; a direction
- * whose counter stops moving is what marks one-way or missing audio. Each
- * direction is judged on its own, so one-way audio says which way.
+ * Packets, not audio levels, decide health. Each direction is judged on its
+ * own, so one-way audio says which way. Silence suppression (Opus DTX) drops
+ * a quiet direction to a trickle of comfort-noise packets, so a direction
+ * counts as flowing on any packet in the window, and only a counter that has
+ * not moved at all for STALL_WINDOW_MS marks it stalled.
  *
  * What "verified" does and does not mean: packets are moving both ways at
  * the network layer. It is evidence the media path works, not proof that
@@ -20,7 +21,9 @@
  * as "you can hear the caller".
  *
  * Missing statistics are not media failure. When getStats() can't be read,
- * the verdict is "unknown" (reason stats_unavailable), never "degraded".
+ * or a report carries no audio track rows for a direction, that direction is
+ * "unknown", never "stalled". A counter that is present and reads zero is
+ * evidence; a counter that is absent is not.
  *
  * Pure, with no React Native imports, so it can be exercised directly.
  * Phase 0 uses it for diagnostics only; the call UI does not read it yet.
@@ -43,12 +46,22 @@ export type AudioHealthReason =
 /** One direction of media, judged from its packet counter. */
 export type DirectionHealth = "flowing" | "stalled" | "unknown";
 
-/** One reading of the call's cumulative audio packet counters. */
+/**
+ * Cumulative packet counters for one direction, per media stream. Keyed by
+ * peer connection, track and SSRC, so streams are summed without counting
+ * one twice, and a stream that is replaced (new SSRC after a reconnect)
+ * starts from zero instead of reading as a counter that went backwards.
+ */
+export type StreamCounters = Record<string, number>;
+
+/** One reading of the call's audio packet counters. */
 export type MediaSample = {
   /** Epoch milliseconds when the sample was taken. */
   t: number;
-  packetsReceived: number;
-  packetsSent: number;
+  /** Per-stream packets received; null when the report had no inbound audio rows. */
+  received: StreamCounters | null;
+  /** Per-stream packets sent; null when the report had no outbound audio rows. */
+  sent: StreamCounters | null;
 };
 
 export type AudioHealthInput = {
@@ -102,8 +115,20 @@ export const AUDIO_ACTIVATION_TIMEOUT_MS = 5_000;
  */
 export const MEDIA_WINDOW_MS = 4_000;
 
-/** Packets a direction must move in the window to count as flowing. */
-export const MIN_PACKETS_IN_WINDOW = 5;
+/**
+ * Packets a direction must move in MEDIA_WINDOW_MS to count as flowing. One:
+ * under silence suppression a quiet direction still sends a comfort-noise
+ * packet every few hundred milliseconds, and any packet shows the transport
+ * works. It shows nothing about whether the audio is audible.
+ */
+export const MIN_PACKETS_IN_WINDOW = 1;
+
+/**
+ * How long a direction's counters must stand completely still before it is
+ * called stalled. Longer than MEDIA_WINDOW_MS so a low packet rate, or a
+ * sample that lands just before the next packet, can't read as a stall.
+ */
+export const STALL_WINDOW_MS = 8_000;
 
 export function classifyAudioHealth(input: AudioHealthInput): AudioHealthResult {
   const {
@@ -142,13 +167,12 @@ export function classifyAudioHealth(input: AudioHealthInput): AudioHealthResult 
     return { health: "ready", reason: "stats_unavailable", ...unknown };
   }
 
-  const flow = mediaFlow(samples);
-  if (connectedAt === null || flow === null) {
+  if (connectedAt === null) {
     return { health: "ready", reason: "waiting_for_media_samples", ...unknown };
   }
 
-  const inbound: DirectionHealth = flow.received >= MIN_PACKETS_IN_WINDOW ? "flowing" : "stalled";
-  const outbound: DirectionHealth = flow.sent >= MIN_PACKETS_IN_WINDOW ? "flowing" : "stalled";
+  const inbound = directionHealth(samples, "received");
+  const outbound = directionHealth(samples, "sent");
   const directions = { inbound, outbound };
   if (inbound === "flowing" && outbound === "flowing") {
     return { health: "verified", reason: "media_flowing", ...directions };
@@ -156,56 +180,138 @@ export function classifyAudioHealth(input: AudioHealthInput): AudioHealthResult 
   if (inbound === "stalled" && outbound === "stalled") {
     return { health: "degraded", reason: "no_media_flow", ...directions };
   }
-  return inbound === "flowing"
-    ? { health: "degraded", reason: "no_outbound_audio", ...directions }
-    : { health: "degraded", reason: "no_inbound_audio", ...directions };
+  if (inbound === "stalled") {
+    return { health: "degraded", reason: "no_inbound_audio", ...directions };
+  }
+  if (outbound === "stalled") {
+    return { health: "degraded", reason: "no_outbound_audio", ...directions };
+  }
+  // Nothing confirmed either way. Say why: absent counters, or not enough yet.
+  const latest = samples[samples.length - 1];
+  const absent = latest !== undefined && (latest.received === null || latest.sent === null);
+  return {
+    health: "ready",
+    reason: absent ? "stats_unavailable" : "waiting_for_media_samples",
+    ...directions,
+  };
+}
+
+type Direction = "received" | "sent";
+
+/**
+ * Flowing when the latest MEDIA_WINDOW_MS moved at least MIN_PACKETS_IN_WINDOW
+ * packets; stalled only when the counters are present at both ends of a full
+ * STALL_WINDOW_MS and moved not at all; otherwise unknown.
+ */
+function directionHealth(samples: readonly MediaSample[], direction: Direction): DirectionHealth {
+  const recent = mediaFlow(samples, MEDIA_WINDOW_MS)?.[direction];
+  if (recent == null) return "unknown";
+  if (recent >= MIN_PACKETS_IN_WINDOW) return "flowing";
+  const long = mediaFlow(samples, STALL_WINDOW_MS)?.[direction];
+  return long === 0 ? "stalled" : "unknown";
 }
 
 /**
- * Packets moved in each direction across the most recent MEDIA_WINDOW_MS of
- * samples, or null when the samples don't yet span a full window.
+ * Packets moved in each direction between the latest sample and the newest
+ * sample at least `windowMs` older, or null when the samples don't span the
+ * window. A direction is null when either end has no counters for it.
+ *
+ * Per stream: a stream present at both ends counts its growth; a stream new
+ * since the base (a reconnect's new SSRC) counts everything it has; a stream
+ * whose counter went backwards was reset and counts what it has since. A
+ * stream that disappeared contributes nothing. Never negative.
  */
 export function mediaFlow(
-  samples: readonly MediaSample[]
-): { received: number; sent: number; spanMs: number } | null {
+  samples: readonly MediaSample[],
+  windowMs: number = MEDIA_WINDOW_MS
+): { received: number | null; sent: number | null; spanMs: number } | null {
   if (samples.length < 2) return null;
   const latest = samples[samples.length - 1];
-  // The newest sample at least a full window older than the latest one.
   let base: MediaSample | null = null;
   for (let i = samples.length - 2; i >= 0; i -= 1) {
-    if (latest.t - samples[i].t >= MEDIA_WINDOW_MS) {
+    if (latest.t - samples[i].t >= windowMs) {
       base = samples[i];
       break;
     }
   }
   if (!base) return null;
   return {
-    // Counters only grow; a reset (new media session after a reconnect) reads
-    // as no flow for one window rather than as a negative count.
-    received: Math.max(latest.packetsReceived - base.packetsReceived, 0),
-    sent: Math.max(latest.packetsSent - base.packetsSent, 0),
+    received: streamDelta(base.received, latest.received),
+    sent: streamDelta(base.sent, latest.sent),
     spanMs: latest.t - base.t,
   };
 }
 
+function streamDelta(
+  base: StreamCounters | null | undefined,
+  latest: StreamCounters | null | undefined
+): number | null {
+  // Samples persisted by older builds have no per-stream counters.
+  if (!isCounters(base) || !isCounters(latest)) return null;
+  let total = 0;
+  for (const [key, value] of Object.entries(latest)) {
+    const before = base[key];
+    total += before === undefined || value < before ? value : value - before;
+  }
+  return total;
+}
+
+function isCounters(value: unknown): value is StreamCounters {
+  return value !== null && typeof value === "object";
+}
+
+/** Sum of a direction's counters across streams, for logs; null when absent. */
+export function totalPackets(counters: StreamCounters | null | undefined): number | null {
+  if (!isCounters(counters)) return null;
+  return Object.values(counters).reduce((sum, value) => sum + value, 0);
+}
+
 /**
- * Sums the per-track counters in a Twilio stats report into one sample.
- * Loosely typed on purpose: this runs on whatever getStats() returned, and a
- * malformed report should produce a zero sample rather than throw mid-call.
+ * Reads Call.getStats() into one sample. Loosely typed on purpose: the SDK
+ * declares a single StatsReport, but both native modules resolve an array of
+ * them (one per peer connection), and a malformed report must produce
+ * "no evidence" rather than throw mid-call. Accepts either shape.
+ *
+ * A direction is null unless at least one audio track row carries a finite,
+ * non-negative counter for it; a row reading 0 is kept, since zero is a valid
+ * reading. The same stream listed twice is taken once (its highest reading).
  */
-export function sampleFromStatsReport(report: unknown, t: number): MediaSample {
-  const record = (report ?? {}) as {
-    localAudioTrackStats?: { packetsSent?: number }[];
-    remoteAudioTrackStats?: { packetsReceived?: number }[];
-  };
-  const sum = <T>(rows: T[] | undefined, pick: (row: T) => number | undefined) =>
-    (Array.isArray(rows) ? rows : []).reduce((total, row) => {
-      const value = row && typeof row === "object" ? pick(row) : undefined;
-      return total + (typeof value === "number" && Number.isFinite(value) ? value : 0);
-    }, 0);
+export function sampleFromStatsReport(stats: unknown, t: number): MediaSample {
+  const reports = Array.isArray(stats) ? stats : stats && typeof stats === "object" ? [stats] : [];
+  const received: StreamCounters = {};
+  const sent: StreamCounters = {};
+  reports.forEach((report, reportIndex) => {
+    if (!report || typeof report !== "object") return;
+    const r = report as Record<string, unknown>;
+    const pc =
+      typeof r.peerConnectionId === "string" && r.peerConnectionId
+        ? r.peerConnectionId
+        : `report${reportIndex}`;
+    collect(r.remoteAudioTrackStats, "packetsReceived", pc, received);
+    collect(r.localAudioTrackStats, "packetsSent", pc, sent);
+  });
   return {
     t,
-    packetsReceived: sum(record.remoteAudioTrackStats, (row) => row.packetsReceived),
-    packetsSent: sum(record.localAudioTrackStats, (row) => row.packetsSent),
+    received: Object.keys(received).length ? received : null,
+    sent: Object.keys(sent).length ? sent : null,
   };
+}
+
+function collect(
+  rows: unknown,
+  field: "packetsReceived" | "packetsSent",
+  pc: string,
+  into: StreamCounters
+): void {
+  if (!Array.isArray(rows)) return;
+  rows.forEach((row, rowIndex) => {
+    if (!row || typeof row !== "object") return;
+    const r = row as Record<string, unknown>;
+    const value = r[field];
+    if (typeof value !== "number" || !Number.isFinite(value) || value < 0) return;
+    const track = typeof r.trackId === "string" ? r.trackId : "";
+    const ssrc = typeof r.ssrc === "string" || typeof r.ssrc === "number" ? String(r.ssrc) : "";
+    const key = track || ssrc ? `${pc}|${track}|${ssrc}` : `${pc}|#${rowIndex}`;
+    into[key] = Math.max(into[key] ?? 0, value);
+  });
 }
