@@ -448,7 +448,7 @@ Branch `calls/phase-0-stabilize`. Nothing is pushed or deployed.
 
 ### Phase 0C: device results and the consolidated follow-up build
 
-Testing continues on internal build `019ac8ae` (1.47.0, 202604071266). Nothing below has been built yet. Confirmed defects are collected here and go into **one** follow-up internal build once the current round of testing ends. No calling-architecture change is made before then.
+Testing ran on internal build `019ac8ae` (1.47.0, 202604071266). The five confirmed defects below are fixed on branch `calls/phase-0c-fixes` and built as internal build `5eeb5c7f` (1.47.0, 202604071267); see "Follow-up build: what was fixed" below. Routing, the ring timeout, TwiML, answer behaviour and the audio ownership architecture are unchanged.
 
 **Test call log**
 - **Calls:** BBM, direct ring, caller `…5603`.
@@ -512,7 +512,7 @@ The "stalled" media on 00:04:55 and 18:12:25 comes from defect 5, so it isn't ev
      - Add tests with the real iOS (array) and Android shapes.
    - The microphone-denied test below is only meaningful once this is fixed.
 
-**Calling readiness check (design to investigate; not built)**
+**Calling readiness check (original design; as built, see below)**
 - **Goal:** a phone advertises itself as able to take calls only when it really can.
 - **When it runs:** when staff turn on calling (sign-in, or opening the Calls tab), and on every return to the foreground. Revoking permission in Settings sends the app back to the foreground, so revocations are caught.
 - **Microphone check:** read the microphone authorization state (`getRecordingPermissionsAsync` from `expo-audio`, already installed).
@@ -522,6 +522,26 @@ The "stalled" media on 00:04:55 and 18:12:25 comes from defect 5, so it isn't ev
 - **Recovery:** a persistent "Calls are off on this phone: microphone access is needed" banner on the Calls tab, with an **Open Settings** button. Coming back from Settings re-runs the check.
 - **Diagnostics:** record the readiness result in the device trace, for example `calling_readiness` with `microphone: granted|denied|undetermined` and `registered: true|false`. A call that reaches a phone without permission then shows up in its trace.
 - **Still to verify:** whether missing microphone permission explains stalled media in **both** directions. The phone's own sending stopping is expected. Packets *received* stalling isn't obviously explained, so a controlled test should check it: a call with the microphone denied, comparing the `rx` and `tx` counters.
+
+**Follow-up build: what was fixed (2026-12-06, build `5eeb5c7f`, 202604071267)**
+
+One commit per defect on `calls/phase-0c-fixes`. Where the build differs from the plan above, it says so.
+
+1. **PushKit completion** (`1b5f6ff`, native patch).
+   - Each push gets a once-only settle block (`BikeOpsBeginPush`). The CallKit report the push causes claims it and calls it from CallKit's report completion, on success or error.
+   - Pushes that report nothing new: a duplicate of a known call re-reports that call's UUID (CallKit answers "already exists", nothing new on screen); a cancel with no invite uses the existing placeholder; a malformed or non-Twilio payload reports a placeholder and ends it at once. Each settles from its report's completion.
+   - With no module listening there is no CXProvider to report with, so it settles at once (path `no_module_listening`). An 8 s watchdog settles anything still open; a second settle is ignored and logged.
+   - `voip_push_completion_called` keeps its name and now carries `push`, `path` and `uuid`. In a healthy trace it now comes **after** `callkit_incoming_reported`.
+2. **Calling readiness** (`70ee44b`). Built as designed, with these specifics:
+   - Asked only in the foreground with no call ringing, connecting or live; rechecked on foreground and when a call ends.
+   - Registers only with access granted; denied or revoked unregisters (also a leftover registration from an earlier launch). iOS ends an app whose microphone access is revoked, so a revocation is normally seen at the next launch.
+   - Register and unregister stay serialized; each run reads the latest target when it starts.
+   - The Calls tab's existing banner (tap opens Settings) reads "Microphone access is off — this phone won't ring for calls". Recorded as `calling_readiness` with `microphone`.
+3. **Audio health** (`b0a2b4c`). The grace is 2 s (`AUDIO_DEVICE_GRACE_MS`), not 5 s: natively the two events are 0–1 ms apart. A device reported off after activation fails at once. Worst health never ranks `inactive` or `activating`, and health stops being evaluated once the call has ended, so teardown can't become the verdict.
+4. **Late event attribution** (`a67fa76`). Native tagging was built rather than the time rule: each audio session activation starts a generation owned by the call whose answer or start asked for audio, and every session snapshot carries `audioGeneration`, `audioGenerationActive` and `audioCallUuid`. JS attributes by that UUID; time decides only when exactly one call could own the event (started before it, live or ended within 10 s). Attributed events carry `attributedBy`.
+5. **Media statistics** (`b009e91`). Array or single report; counters keyed per stream (peer connection, track, SSRC); absent counters are `null` (no evidence), never 0. A direction is flowing on any packet in 4 s (silence suppression leaves only comfort-noise packets), stalled only after 8 s of present counters that didn't move, otherwise unknown. `media_sample` events now log `rx`/`tx` totals (null when absent) and stream counts.
+
+Internal builds now take their own build number (`15a8595`, `autoIncrement` on the preview profile).
 
 **Short ring on 2026-12-06 00:04:39: resolved, not a defect**
 - **Controlled test (2026-12-06 18:18), caller stayed on the line:**
