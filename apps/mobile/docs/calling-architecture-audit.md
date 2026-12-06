@@ -446,6 +446,89 @@ Branch `calls/phase-0-stabilize`. Nothing is pushed or deployed.
 - **What this means for the bug:** BBM's late or missing audio happened on the direct-ring path, which rings through PushKit and answers through CallKit. The queue path's steps (F2: notification ring, outgoing CallKit call, queue dequeue) are not involved for BBM. The fixes that matter for BBM are the Phase 0 PushKit/CallKit/audio-session changes, not the routing switch.
 - Other shops still default to `voiceNativeRingEnabled = false` and use the queue path.
 
+### Phase 0C: device results and the consolidated follow-up build
+
+Testing continues on internal build `019ac8ae` (1.47.0, 202604071266). Nothing below has been built yet. Confirmed defects are collected here and go into **one** follow-up internal build once the current round of testing ends. No calling-architecture change is made before then.
+
+**Test call log**
+- **Calls:** BBM, direct ring, caller `…5603`.
+- **Times:** ms from when the invite reached JavaScript. "Measured" means from the device trace or the server logs. "Inferred" means from code or from the tester's report.
+
+| Call (UTC) | Outcome | Answer → session active | Answer → audio device on | Answer → Twilio connected | Media | Cleanup |
+|---|---|---|---|---|---|---|
+| 2026-12-06 00:04:39 | Not answered. Twilio leg `no-answer` about 5 s after ringing began (see "Short ring" below). | — | — | — | — | CallKit ended 1 s after Twilio's cancel |
+| 2026-12-06 00:04:55 | Answered. The microphone prompt appeared during the call. | 319 ms | 320 ms | 1,128 ms | Stalled in both directions ("degraded") | Claim released 1 ms after the phone hung up |
+| 2026-12-06 00:06:12 | Answered. The tester reports immediate audio. | 242 ms | 242 ms | 1,051 ms | No verdict: the call lasted about 4 s, shorter than the 4 s sample window | Claim released in the same ms as the disconnect |
+
+**Decision: PushKit completion order (2026-12-06)**
+- **Measured, all three calls:**
+  - `callkit_incoming_report_requested` and `voip_push_completion_called` land in the same ms. The code fixes their order: Twilio's `handleNotification` reports the call synchronously, then the push handler calls `completion()`.
+  - CallKit's confirmation (`callkit_incoming_reported`) comes 21–146 ms *after* the completion.
+- **Apple's example** ([Responding to VoIP notifications from PushKit](https://developer.apple.com/documentation/pushkit/responding-to-voip-notifications-from-pushkit)) calls the completion *inside* the report's completion callback. Three successful calls don't show that the current order is safe in every app state.
+- **Decision:**
+  - This does **not** block internal device testing.
+  - It **must** be fixed before Phase 0 counts as complete and before any public release.
+  - The fix goes into the consolidated build.
+
+**Consolidated follow-up internal build: confirmed defects**
+
+1. **PushKit completion after the CallKit report** (native, PushKit patch).
+   - Call the PushKit `completion` from inside CallKit's report completion callback.
+   - Call it exactly once per push on every path:
+     - the report succeeds;
+     - the report fails (an error from CallKit);
+     - the push carries a cancel rather than an invite;
+     - Twilio rejects or can't parse the payload;
+     - the push is a duplicate for a call already reported.
+   - Never wait for Twilio to connect, for JavaScript to start or for media. The completion depends only on CallKit's answer to the report.
+   - Guard it with a once-only flag stored per push, and record `voip_push_completion_called` with the path taken.
+2. **Microphone permission is first requested during a call** (product defect; must be fixed before public release).
+   - **Confirmed in code:** the app only asks for the microphone when recording a voicemail greeting (`VoicemailGreetingRecorder`). Incoming-call registration never checks or asks for it, so on a new install iOS asks during the first call.
+   - See "Calling readiness check" below.
+3. **Audio health reports `failed: audio_device_disabled` during a normal answer.**
+   - `audio_session_activated` and `audio_device_enabled` are separate native events, 0–1 ms apart. Health is scored after each event (`updateAudio` → `classifyAudioHealth`), so between the two the session is active and the device isn't enabled yet. That scores "failed", and it stays as the trace's worst health.
+   - **Fix:** treat "session active, device not yet enabled" as part of activating, within a short grace period, for example the same 5 s used for session activation.
+   - Report `failed: audio_device_disabled` only when the grace period runs out, or when the device is explicitly turned off after it was on.
+   - Keep three distinct outcomes: normal activation (`activating`), missing evidence (`unknown` / `waiting_for_media_samples` / `stats_unavailable`) and genuine failure (`failed`).
+   - Add classifier tests for each, including a device that never enables.
+4. **Late native events are filed under the device trace instead of the call.**
+   - `audio_session_deactivated` (and the `audio_route_changed` near it) arrive after the call's trace finishes. They carry no call ids, and the call is no longer live, so `drainNativeDiagnostics` files them under the device trace.
+   - **Fix:** attach a session-wide event to the most recently ended call while it's still inside the existing 15-minute late-event window, but only if no newer call has started since that call ended.
+   - Better still, have the native layer tag session events with the UUID of the CallKit call holding the audio claim, where there is one.
+   - An event must never be attached to a later call.
+
+**Calling readiness check (design to investigate; not built)**
+- **Goal:** a phone advertises itself as able to take calls only when it really can.
+- **When it runs:** when staff turn on calling (sign-in, or opening the Calls tab), and on every return to the foreground. Revoking permission in Settings sends the app back to the foreground, so revocations are caught.
+- **Microphone check:** read the microphone authorization state (`getRecordingPermissionsAsync` from `expo-audio`, already installed).
+  - **Not yet asked:** ask in the foreground with a short explanation, before registering for incoming calls.
+  - **Granted:** register for incoming calls as today.
+  - **Denied or revoked:** don't register for incoming calls, or unregister if already registered. Twilio then doesn't ring this phone, and other staff phones still do. If no staff phone can ring, Twilio's Dial ends at once and the caller goes to voicemail instead of hearing a phone that can't connect.
+- **Recovery:** a persistent "Calls are off on this phone: microphone access is needed" banner on the Calls tab, with an **Open Settings** button. Coming back from Settings re-runs the check.
+- **Diagnostics:** record the readiness result in the device trace, for example `calling_readiness` with `microphone: granted|denied|undetermined` and `registered: true|false`. A call that reaches a phone without permission then shows up in its trace.
+- **Still to verify:** whether missing microphone permission explains stalled media in **both** directions. The phone's own sending stopping is expected. Packets *received* stalling isn't obviously explained, so a controlled test should check it: a call with the microphone denied, comparing the `rx` and `tx` counters.
+
+**Short ring on 2026-12-06 00:04:39 (under investigation)**
+- **TwiML:** the call used direct ring (`[voice] routing` → `direct_ring`). The TwiML is `<Dial answerOnBridge="true" timeout="30">` with one `<Client>` per staff user (`buildRingStaffTwiml`, `DIAL_RING_SECONDS = 30`). Nothing on the server shortens it.
+- **Legs:** parent `CAee19…c947`, one staff leg `CA3c61…01b5`. It was the only leg, so only one staff identity was rung (inferred: BBM has one staff user).
+- **Measured times:**
+
+  | Time (UTC) | Event |
+  |---|---|
+  | 00:04:39.4 | `/incoming` |
+  | 00:04:40 | Staff leg ringing (Twilio timestamp) |
+  | 00:04:45 | Staff leg `no-answer`, duration 0 |
+  | 00:04:45 | Parent's **final** status `no-answer`, duration 0 (received 00:04:46.07) |
+  | 00:04:46.36 | `/dial-result`: `DialCallStatus=no-answer`, parent `CallStatus=no-answer` |
+  | 00:04:46.6 | `/voicemail` requested |
+
+  No recording webhook followed.
+- **Phone:** the phone rang, and the trace shows no decline and no `connect_timeout`. It ends with Twilio's own `invite_cancelled` 5.7 s after the invite. The only app paths that reject an invite are a tap on Decline and the connect timeout after an answer, so no app timer ended it.
+- **Reading (inferred, not confirmed):**
+  - The parent call's *final* status arrived at the moment the ring ended. Its `CallStatus` at `/dial-result` was not one of `queued`, `ringing` or `in-progress`, so `/dial-result` treated the caller as gone.
+  - Both point to the caller's leg ending at about 00:04:45, with Twilio then cancelling the ring, rather than the ring timing out.
+- **Next:** a controlled unanswered call with the caller staying on the line should ring for about 30 s and then play voicemail. If it ends after about 5 s with the caller still connected, the logs from that call will show which leg ended first.
+
 ### Phase 1: direct ring for BBM (rescoped: BBM is already on direct ring)
 
 The original step 1 (turn direct ring on for BBM) is already true, so there is no baseline-versus-direct-ring comparison to run for BBM. Phase 1 becomes verification and hardening of the path BBM already uses:
