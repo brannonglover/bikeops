@@ -57,12 +57,16 @@ export function ringWindowCutoff(now: Date = new Date()): Date {
 
 /**
  * How long staff devices ring on the direct-ring path before the caller goes
- * to voicemail. Longer than RING_SECONDS because it now has to cover a VoIP
- * push reaching a locked phone, not a queue loop on our own clock — and,
- * unlike the queue, the caller is hearing a real ring the whole time rather
- * than holding on an answered line.
+ * to voicemail: about four rings. The caller hears a real ring the whole
+ * time, so this is also how long they wait before the greeting.
+ *
+ * It has to cover a VoIP push reaching a locked phone (the phone starts
+ * ringing 1–2 s after Twilio dials) plus a person getting to it. Phase 0C
+ * answers took 2–15 s from ringing (December 2026), so 20 s keeps the slowest
+ * of them with margin. Shorter values send answerable calls to voicemail.
+ * Twilio adds a few seconds of setup on top: a 30 s timeout rang for ~34 s.
  */
-export const DIAL_RING_SECONDS = 30;
+export const DIAL_RING_SECONDS = 20;
 
 /** Twilio's ceiling on nouns inside a single <Dial>. */
 export const MAX_DIAL_CLIENTS = 10;
