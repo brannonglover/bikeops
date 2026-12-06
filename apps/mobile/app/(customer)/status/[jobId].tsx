@@ -32,6 +32,7 @@ import {
   presentJobPaymentSheet,
 } from "@/lib/customer-payment";
 import { prioritizeCustomerDestination } from "@/lib/customer-load-priority";
+import { useFocusedPolling } from "@/hooks/useFocusedPolling";
 
 const JOB_STATUS_POLL_MS = 15_000;
 
@@ -514,6 +515,7 @@ export default function JobStatusScreen() {
   const queryClient = useQueryClient();
   const { initPaymentSheet, presentPaymentSheet } = useStripe();
 
+  const statusPolling = useFocusedPolling(["job-status", jobId], JOB_STATUS_POLL_MS);
   const {
     data: job,
     isLoading,
@@ -532,7 +534,7 @@ export default function JobStatusScreen() {
       return match;
     },
     enabled: !!jobId,
-    refetchInterval: JOB_STATUS_POLL_MS,
+    refetchInterval: statusPolling,
   });
 
   const { data: branding } = useQuery({

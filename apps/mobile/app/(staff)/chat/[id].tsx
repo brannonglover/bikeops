@@ -87,6 +87,7 @@ import {
 } from "@/components/chat/ChatAttachmentMedia";
 import { customerName, formatTime } from "@/lib/format";
 import { useCall } from "@/lib/CallContext";
+import { useFocusedPolling } from "@/hooks/useFocusedPolling";
 
 function paramToString(v: string | string[] | undefined): string | undefined {
   if (v === undefined) return undefined;
@@ -150,7 +151,13 @@ function pickActiveCustomerJob(jobs: Job[] | undefined): Job | null {
   );
 }
 
-const POLL_MS = 3000;
+// New messages also land through push (warmChatFromNotification), so this
+// mainly carries the typing indicator and read receipts. 3s kept the radio
+// awake for the whole time a thread was open.
+const POLL_MS = 5000;
+// A failing poll used to retry every 1.5s forever, which on bad cellular is the
+// worst case for battery. Wait longer instead; pull-to-refresh is still instant.
+const POLL_ERROR_MS = 15_000;
 const REACTION_EMOJIS = ["\u{1F44D}", "\u{2764}\u{FE0F}", "\u{1F602}", "\u{1F62E}", "\u{1F622}", "\u{1F64F}"];
 
 /** A call in the thread list; `id` is prefixed so it never collides with a message's. */
@@ -948,6 +955,9 @@ export default function ConversationScreen() {
 
   const cachedMessages = queryClient.getQueryData<MessagesData>(["messages", id]);
 
+  const messagesPolling = useFocusedPolling(["messages", id], (query) =>
+    query.state.status === "error" ? POLL_ERROR_MS : POLL_MS
+  );
   const {
     data: messagesData,
     isLoading,
@@ -1009,8 +1019,7 @@ export default function ConversationScreen() {
       return true;
     },
     retryDelay: (attempt) => Math.min(400 * 2 ** attempt, 2000),
-    refetchInterval: (query) =>
-      query.state.status === "error" ? 1500 : POLL_MS,
+    refetchInterval: messagesPolling,
   });
 
   const messages: ChatMessage[] = Array.isArray(messagesData)

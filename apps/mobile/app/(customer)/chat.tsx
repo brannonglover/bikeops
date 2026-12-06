@@ -23,6 +23,7 @@ import {
 } from "react-native";
 import { Stack, useLocalSearchParams, useFocusEffect } from "expo-router";
 import { useHeaderHeight } from "@react-navigation/elements";
+import { useIsFocused } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQueryClient } from "@tanstack/react-query";
 import * as ImagePicker from "expo-image-picker";
@@ -90,7 +91,8 @@ function extractUrls(text: string): string[] {
   return Array.from(new Set(text.match(URL_REGEX) ?? []));
 }
 
-const POLL_MS = 3000;
+// New messages also arrive by push; this mainly carries typing and read state.
+const POLL_MS = 5000;
 const REACTION_EMOJIS = ["\u{1F44D}", "\u{2764}\u{FE0F}", "\u{1F602}", "\u{1F62E}", "\u{1F622}", "\u{1F64F}"];
 
 type AuthState = "loading" | "needs_login" | "authenticated";
@@ -527,11 +529,26 @@ export default function CustomerChatScreen() {
     fetchMessages();
   }, [fetchMessages]);
 
+  // Poll only while this screen is in front and the app is active. Catch up
+  // straight away when either comes back, instead of waiting a full interval.
+  const isScreenFocused = useIsFocused();
+  const [appActive, setAppActive] = useState(AppState.currentState === "active");
   useEffect(() => {
-    if (authState !== "authenticated") return;
+    const sub = AppState.addEventListener("change", (next) => {
+      setAppActive(next === "active");
+    });
+    return () => sub.remove();
+  }, []);
+  const shouldPoll = authState === "authenticated" && isScreenFocused && appActive;
+  const wasPolling = useRef(shouldPoll);
+  useEffect(() => {
+    const resumed = shouldPoll && !wasPolling.current;
+    wasPolling.current = shouldPoll;
+    if (!shouldPoll) return;
+    if (resumed) fetchMessages();
     const id = setInterval(fetchMessages, POLL_MS);
     return () => clearInterval(id);
-  }, [authState, fetchMessages]);
+  }, [shouldPoll, fetchMessages]);
 
   useEffect(() => {
     if (messageId) {

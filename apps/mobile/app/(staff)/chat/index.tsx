@@ -21,6 +21,7 @@ import { useTheme } from "@/lib/ThemeContext";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { BikeLoader } from "@/components/ui/BikeLoader";
 import { useResponsiveLayout } from "@/hooks/useResponsiveLayout";
+import { useFocusedPolling } from "@/hooks/useFocusedPolling";
 import {
   archivedConversationsQueryKey,
   conversationsQueryKey,
@@ -75,6 +76,7 @@ export default function ChatListScreen() {
 
   const [showArchived, setShowArchived] = useState(false);
 
+  const conversationsPolling = useFocusedPolling(conversationsQueryKey, 15_000);
   const {
     data: activeConversations = [],
     isLoading,
@@ -82,7 +84,7 @@ export default function ChatListScreen() {
   } = useQuery({
     queryKey: conversationsQueryKey,
     queryFn: fetchStaffConversations,
-    refetchInterval: 15_000,
+    refetchInterval: conversationsPolling,
     staleTime: 10_000,
     placeholderData: keepPreviousData,
   });

@@ -11,6 +11,7 @@ import { useRouter, Stack, useFocusEffect } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { Ionicons } from "@expo/vector-icons";
 import { api } from "@/lib/api";
+import { useFocusedPolling } from "@/hooks/useFocusedPolling";
 import { type Job, STAGE_COLORS } from "@/lib/types";
 import {
   customerJobsQueryKey,
@@ -39,6 +40,7 @@ export default function RepairsScreen() {
   const { theme } = useTheme();
   const router = useRouter();
 
+  const jobsPolling = useFocusedPolling(customerJobsQueryKey, CUSTOMER_JOBS_POLL_MS);
   const {
     data: jobs,
     isLoading,
@@ -51,7 +53,7 @@ export default function RepairsScreen() {
       });
       return data;
     },
-    refetchInterval: CUSTOMER_JOBS_POLL_MS,
+    refetchInterval: jobsPolling,
   });
 
   useFocusEffect(

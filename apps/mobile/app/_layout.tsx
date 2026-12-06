@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { Alert, Linking, Modal, View } from "react-native";
+import { Alert, AppState, Linking, Modal, View } from "react-native";
 import { Stack, useRouter, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, focusManager } from "@tanstack/react-query";
 import { StripeProvider } from "@stripe/stripe-react-native";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { api, parseShopSubdomainFromUrl, setCustomerShop } from "@/lib/api";
@@ -21,6 +21,18 @@ const queryClient = new QueryClient({
       staleTime: 30_000,
     },
   },
+});
+
+// React Query only knows about focus through the browser's visibility events,
+// which React Native doesn't have, so it treats the app as always in front and
+// keeps every refetchInterval running whenever JS runs, including in the
+// background while the audio/voip modes keep the app awake. Tie it to AppState:
+// polling stops in the background and stale queries refetch on return.
+focusManager.setEventListener((setFocused) => {
+  const sub = AppState.addEventListener("change", (state) => {
+    setFocused(state === "active");
+  });
+  return () => sub.remove();
 });
 
 const STRIPE_PUBLISHABLE_KEY =

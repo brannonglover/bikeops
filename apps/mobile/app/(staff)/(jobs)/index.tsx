@@ -24,6 +24,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { BikeLoader } from "@/components/ui/BikeLoader";
 import { fetchStaffJobs, jobsQueryKey } from "@/lib/staff-queries";
 import { useResponsiveLayout } from "@/hooks/useResponsiveLayout";
+import { useFocusedPolling } from "@/hooks/useFocusedPolling";
 import { customerName, formatDate, getJobBikeDisplayTitle } from "@/lib/format";
 import { mergeBoardJob } from "@/lib/board-stage-merge";
 
@@ -86,16 +87,16 @@ export default function JobBoardScreen() {
     });
   }, []);
 
+  const boardPolling = useFocusedPolling(jobsQueryKey, (query) =>
+    // Back off when the board keeps failing — saves battery on bad cellular.
+    query.state.status === "error" ? 60_000 : 15_000
+  );
   const { data, isLoading, error, isFetching, refetch } = useQuery({
     queryKey: jobsQueryKey,
     queryFn: fetchStaffJobs,
     retry: 3,
     retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 15_000),
-    refetchInterval: (query) => {
-      // Back off when the board keeps failing — saves battery on bad cellular.
-      if (query.state.status === "error") return 60_000;
-      return 15_000;
-    },
+    refetchInterval: boardPolling,
     structuralSharing: (prev: unknown, next: unknown) => {
       if (!Array.isArray(prev) || !Array.isArray(next)) {
         return replaceEqualDeep(prev, next);

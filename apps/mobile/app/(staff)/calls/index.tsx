@@ -22,6 +22,7 @@ import { BikeLoader } from "@/components/ui/BikeLoader";
 import { SlideDown } from "@/components/ui/SlideDown";
 import { VoicemailPanel } from "@/components/calls/VoicemailPanel";
 import { useResponsiveLayout } from "@/hooks/useResponsiveLayout";
+import { useFocusedPolling } from "@/hooks/useFocusedPolling";
 import {
   callsQueryKey,
   conversationsQueryKey,
@@ -63,6 +64,7 @@ export default function CallsScreen() {
   const [openingThreadId, setOpeningThreadId] = useState<string | null>(null);
   const queryClient = useQueryClient();
 
+  const callsPolling = useFocusedPolling(callsQueryKey, 15_000);
   const {
     data: calls = [],
     isLoading,
@@ -72,7 +74,7 @@ export default function CallsScreen() {
   } = useQuery({
     queryKey: callsQueryKey,
     queryFn: fetchStaffCalls,
-    refetchInterval: 15_000,
+    refetchInterval: callsPolling,
     staleTime: 10_000,
   });
 
