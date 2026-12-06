@@ -133,7 +133,7 @@ index addde18..f110f18 100644
  }
  
 diff --git a/node_modules/@twilio/voice-react-native-sdk/ios/TwilioVoiceReactNative+CallKit.m b/node_modules/@twilio/voice-react-native-sdk/ios/TwilioVoiceReactNative+CallKit.m
-index adcd790..4eb9fd8 100644
+index adcd790..677be72 100644
 --- a/node_modules/@twilio/voice-react-native-sdk/ios/TwilioVoiceReactNative+CallKit.m
 +++ b/node_modules/@twilio/voice-react-native-sdk/ios/TwilioVoiceReactNative+CallKit.m
 @@ -61,6 +61,12 @@ - (void)initializeCallKitWithConfiguration:(NSDictionary *)configuration {
@@ -261,7 +261,7 @@ index adcd790..4eb9fd8 100644
      } else {
          self.callMap[call.uuid.UUIDString] = call;
      }
-@@ -236,22 +295,51 @@ - (void)updateCall:(NSString *)uuid callerHandle:(NSString *)handle {
+@@ -236,22 +295,54 @@ - (void)updateCall:(NSString *)uuid callerHandle:(NSString *)handle {
  #pragma mark - CXProviderDelegate
  
  - (void)providerDidReset:(CXProvider *)provider {
@@ -293,8 +293,11 @@ index adcd790..4eb9fd8 100644
 +    BikeOpsNoteCallKitAudioActive(YES);
 +    BikeOpsCallDiag(@"audio_session_activated", BikeOpsAudioSessionSnapshot());
      [TwilioVoiceReactNative twilioAudioDevice].enabled = YES;
++    NSDictionary *generation = BikeOpsAudioSessionSnapshot();
 +    BikeOpsCallDiag(@"audio_device_enabled", @{
 +        @"enabled": @([TwilioVoiceReactNative twilioAudioDevice].enabled),
++        @"audioGeneration": generation[@"audioGeneration"],
++        @"audioCallUuid": generation[@"audioCallUuid"],
 +    });
  }
  
@@ -313,7 +316,7 @@ index adcd790..4eb9fd8 100644
      if (self.callMap[action.callUUID.UUIDString]) {
          TVOCall *call = self.callMap[action.callUUID.UUIDString];
          [call disconnect];
-@@ -264,12 +352,18 @@ - (void)provider:(CXProvider *)provider performEndCallAction:(CXEndCallAction *)
+@@ -264,12 +355,18 @@ - (void)provider:(CXProvider *)provider performEndCallAction:(CXEndCallAction *)
                               kTwilioVoiceReactNativeCallInviteEventKeyCallSid: callInvite.callSid,
                               kTwilioVoiceReactNativeEventKeyCallInvite: [self callInviteInfo:callInvite]}];
          [self.callInviteMap removeObjectForKey:action.callUUID.UUIDString];
@@ -332,7 +335,7 @@ index adcd790..4eb9fd8 100644
      [TwilioVoiceReactNative twilioAudioDevice].enabled = NO;
      [TwilioVoiceReactNative twilioAudioDevice].block();
  
-@@ -287,9 +381,18 @@ - (void)provider:(CXProvider *)provider performStartCallAction:(CXStartCallActio
+@@ -287,9 +384,18 @@ - (void)provider:(CXProvider *)provider performStartCallAction:(CXStartCallActio
      }];
      
      [action fulfill];
@@ -351,7 +354,7 @@ index adcd790..4eb9fd8 100644
      [TwilioVoiceReactNative twilioAudioDevice].enabled = NO;
      [TwilioVoiceReactNative twilioAudioDevice].block();
      
-@@ -302,6 +405,10 @@ - (void)provider:(CXProvider *)provider performAnswerCallAction:(CXAnswerCallAct
+@@ -302,6 +408,10 @@ - (void)provider:(CXProvider *)provider performAnswerCallAction:(CXAnswerCallAct
      }];
          
      [action fulfill];
@@ -362,7 +365,7 @@ index adcd790..4eb9fd8 100644
  }
  
  - (void)provider:(CXProvider *)provider performSetHeldCallAction:(CXSetHeldCallAction *)action {
-@@ -337,6 +444,7 @@ - (void)provider:(CXProvider *)provider performPlayDTMFCallAction:(CXPlayDTMFCal
+@@ -337,6 +447,7 @@ - (void)provider:(CXProvider *)provider performPlayDTMFCallAction:(CXPlayDTMFCal
  #pragma mark - TVOCallDelegate
  
  - (void)callDidStartRinging:(TVOCall *)call {
@@ -370,7 +373,7 @@ index adcd790..4eb9fd8 100644
      [self playRingback];
  
      [self sendEventWithName:kTwilioVoiceReactNativeScopeCall
-@@ -345,6 +453,11 @@ - (void)callDidStartRinging:(TVOCall *)call {
+@@ -345,6 +456,11 @@ - (void)callDidStartRinging:(TVOCall *)call {
  }
  
  - (void)callDidConnect:(TVOCall *)call {
@@ -382,7 +385,7 @@ index adcd790..4eb9fd8 100644
      self.callConnectMap[call.uuid.UUIDString] = [self getSimplifiedISO8601FormattedTimestamp:[NSDate date]];
  
      [self stopRingback];
-@@ -353,13 +466,17 @@ - (void)callDidConnect:(TVOCall *)call {
+@@ -353,13 +469,17 @@ - (void)callDidConnect:(TVOCall *)call {
                         body:@{kTwilioVoiceReactNativeVoiceEventType: kTwilioVoiceReactNativeCallEventConnected,
                                kTwilioVoiceReactNativeEventKeyCall: [self callInfo:call]}];
  
@@ -404,7 +407,7 @@ index adcd790..4eb9fd8 100644
      NSDictionary *messageBody = [NSDictionary dictionary];
      if (error) {
          messageBody = @{kTwilioVoiceReactNativeVoiceEventType: kTwilioVoiceReactNativeCallEventDisconnected,
-@@ -373,6 +490,11 @@ - (void)call:(TVOCall *)call didDisconnectWithError:(NSError *)error {
+@@ -373,6 +493,11 @@ - (void)call:(TVOCall *)call didDisconnectWithError:(NSError *)error {
      
      [self sendEventWithName:kTwilioVoiceReactNativeScopeCall body:messageBody];
  
@@ -416,7 +419,7 @@ index adcd790..4eb9fd8 100644
      if (!self.userInitiatedDisconnect) {
          CXCallEndedReason reason = CXCallEndedReasonRemoteEnded;
          if (error) {
-@@ -386,16 +508,20 @@ - (void)call:(TVOCall *)call didDisconnectWithError:(NSError *)error {
+@@ -386,16 +511,20 @@ - (void)call:(TVOCall *)call didDisconnectWithError:(NSError *)error {
  }
  
  - (void)call:(TVOCall *)call didFailToConnectWithError:(NSError *)error {
@@ -441,7 +444,7 @@ index adcd790..4eb9fd8 100644
      [self.callKitProvider reportCallWithUUID:call.uuid endedAtDate:[NSDate date] reason:CXCallEndedReasonFailed];
      
      [self callDisconnected:call];
-@@ -419,6 +545,11 @@ - (void)callDisconnected:(TVOCall *)call {
+@@ -419,6 +548,11 @@ - (void)callDisconnected:(TVOCall *)call {
  }
  
  - (void)call:(TVOCall *)call isReconnectingWithError:(NSError *)error {
@@ -453,7 +456,7 @@ index adcd790..4eb9fd8 100644
      [self sendEventWithName:kTwilioVoiceReactNativeScopeCall
                         body:@{kTwilioVoiceReactNativeVoiceEventType: kTwilioVoiceReactNativeCallEventReconnecting,
                                kTwilioVoiceReactNativeEventKeyCall: [self callInfo:call],
-@@ -427,6 +558,7 @@ - (void)call:(TVOCall *)call isReconnectingWithError:(NSError *)error {
+@@ -427,6 +561,7 @@ - (void)call:(TVOCall *)call isReconnectingWithError:(NSError *)error {
  }
  
  - (void)callDidReconnect:(TVOCall *)call {
@@ -516,10 +519,10 @@ index 93105f9..7ba614b 100644
  
  @property (nonatomic, readonly, strong) NSMutableDictionary<NSString *, TVOCall *> *callMap;
 diff --git a/node_modules/@twilio/voice-react-native-sdk/ios/TwilioVoiceReactNative.m b/node_modules/@twilio/voice-react-native-sdk/ios/TwilioVoiceReactNative.m
-index 9832b50..b5fdd5a 100644
+index 9832b50..5b21e13 100644
 --- a/node_modules/@twilio/voice-react-native-sdk/ios/TwilioVoiceReactNative.m
 +++ b/node_modules/@twilio/voice-react-native-sdk/ios/TwilioVoiceReactNative.m
-@@ -27,6 +27,236 @@
+@@ -27,6 +27,291 @@
  static TVODefaultAudioDevice *sTwilioAudioDevice;
  
  @import TwilioVoice;
@@ -540,7 +543,56 @@ index 9832b50..b5fdd5a 100644
 +    });
 +}
 +
++// PATCH (bikeops): which call each audio session activation belongs to, so
++// session-wide events (activation, deactivation, route changes,
++// interruptions) carry an explicit call identity instead of being matched by
++// time in JS. Every activation starts a new generation, owned by the call
++// whose answer or start action last asked for audio. The generation and its
++// owner stay set after deactivation, so teardown events still name the call.
++static NSObject *sBikeOpsAudioGenLock;
++static NSInteger sBikeOpsAudioGeneration = 0;
++static BOOL sBikeOpsAudioGenerationActive = NO;
++static NSString *sBikeOpsAudioGenerationUuid;
++static NSString *sBikeOpsAudioRequestUuid;
++
++static void BikeOpsAudioGenInit(void) {
++    static dispatch_once_t once;
++    dispatch_once(&once, ^{
++        sBikeOpsAudioGenLock = [NSObject new];
++    });
++}
++
++static void BikeOpsNoteAudioRequested(NSUUID *uuid) {
++    BikeOpsAudioGenInit();
++    @synchronized (sBikeOpsAudioGenLock) {
++        sBikeOpsAudioRequestUuid = uuid.UUIDString;
++    }
++}
++
++static void BikeOpsNoteAudioGeneration(BOOL active) {
++    BikeOpsAudioGenInit();
++    @synchronized (sBikeOpsAudioGenLock) {
++        if (active) {
++            sBikeOpsAudioGeneration += 1;
++            // No request pending (a session CallKit activated on its own):
++            // the generation has no owner rather than a guessed one.
++            sBikeOpsAudioGenerationUuid = sBikeOpsAudioRequestUuid;
++            sBikeOpsAudioRequestUuid = nil;
++        }
++        sBikeOpsAudioGenerationActive = active;
++    }
++}
++
 +NSDictionary *BikeOpsAudioSessionSnapshot(void) {
++    BikeOpsAudioGenInit();
++    NSInteger generation;
++    BOOL generationActive;
++    NSString *generationUuid;
++    @synchronized (sBikeOpsAudioGenLock) {
++        generation = sBikeOpsAudioGeneration;
++        generationActive = sBikeOpsAudioGenerationActive;
++        generationUuid = sBikeOpsAudioGenerationUuid;
++    }
 +    AVAudioSession *session = [AVAudioSession sharedInstance];
 +    NSMutableArray *outputs = [NSMutableArray array];
 +    for (AVAudioSessionPortDescription *port in session.currentRoute.outputs) {
@@ -558,6 +610,9 @@ index 9832b50..b5fdd5a 100644
 +        @"inputs": inputs,
 +        @"otherAudioPlaying": @(session.isOtherAudioPlaying),
 +        @"twilioAudioEnabled": @(sTwilioAudioDevice ? sTwilioAudioDevice.enabled : NO),
++        @"audioGeneration": @(generation),
++        @"audioGenerationActive": @(generationActive),
++        @"audioCallUuid": generationUuid ?: [NSNull null],
 +    };
 +}
 +
@@ -617,18 +672,21 @@ index 9832b50..b5fdd5a 100644
 +    BikeOpsAudioOwnershipInit();
 +    if (uuid) {
 +        sBikeOpsAudioClaims[uuid.UUIDString] = [NSDate date];
++        BikeOpsNoteAudioRequested(uuid);
 +    }
 +}
 +
 +void BikeOpsNoteCallKitAudioActive(BOOL active) {
 +    BikeOpsAudioOwnershipInit();
 +    sBikeOpsCallKitAudioActive = active;
++    BikeOpsNoteAudioGeneration(active);
 +}
 +
 +void BikeOpsClearCallAudioClaims(void) {
 +    BikeOpsAudioOwnershipInit();
 +    [sBikeOpsAudioClaims removeAllObjects];
 +    sBikeOpsCallKitAudioActive = NO;
++    BikeOpsNoteAudioGeneration(NO);
 +}
 +
 +// Drops a call's claim the moment the call reaches a terminal state, rather
@@ -756,7 +814,7 @@ index 9832b50..b5fdd5a 100644
  
  #pragma mark - Custom AVRoutePickerView Implementation
  
-@@ -118,6 +348,22 @@ - (void)subscribeToNotifications {
+@@ -118,6 +403,22 @@ - (void)subscribeToNotifications {
                                               selector:@selector(handleRouteChange:)
                                                   name:AVAudioSessionRouteChangeNotification
                                                 object:nil];
@@ -779,7 +837,7 @@ index 9832b50..b5fdd5a 100644
  }
  
  - (void)dealloc {
-@@ -134,6 +380,10 @@ - (void)handlePushRegistryNotification:(NSNotification *)notification {
+@@ -134,6 +435,10 @@ - (void)handlePushRegistryNotification:(NSNotification *)notification {
          return;
      } else if ([type isEqualToString:kTwilioVoicePushRegistryNotificationIncomingPushReceived]) {
          NSDictionary *payload = eventBody[kTwilioVoicePushRegistryNotificationIncomingPushPayload];
@@ -790,7 +848,7 @@ index 9832b50..b5fdd5a 100644
          [TwilioVoiceSDK handleNotification:payload delegate:self delegateQueue:nil callMessageDelegate:self];
      }
  }
-@@ -143,6 +393,11 @@ + (TVODefaultAudioDevice *)twilioAudioDevice {
+@@ -143,6 +448,11 @@ + (TVODefaultAudioDevice *)twilioAudioDevice {
  }
  
  - (void)handleRouteChange:(NSNotification *)notification {
@@ -802,7 +860,7 @@ index 9832b50..b5fdd5a 100644
      [self availableAudioDevices];
  
      NSMutableArray *nativeAudioDeviceInfos = [NSMutableArray array];
-@@ -439,6 +694,40 @@ - (void)sendEventWithName:(NSString *)eventName body:(id)body {
+@@ -439,6 +749,40 @@ - (void)sendEventWithName:(NSString *)eventName body:(id)body {
      resolve(TwilioVoiceSDK.sdkVersion);
  }
  

@@ -11,6 +11,11 @@ import {
   type DirectionHealth,
   type MediaSample,
 } from "@/lib/call-health";
+import {
+  attributeSessionEvent,
+  audioCallUuidOf,
+  type AttributionCandidate,
+} from "@/lib/call-attribution";
 
 /**
  * Structured call diagnostics: one trace per call, holding every lifecycle
@@ -133,7 +138,12 @@ const FINISH_GRACE_MS = 3_000;
 /** A trace nobody finished — the app was suspended mid-call, say. */
 const STALE_TRACE_MS = 2 * 60 * 60 * 1000;
 
-/** Native events that carry no call identifiers and belong to whichever call is live. */
+/**
+ * Native events about the shared audio session or the provider, with no call
+ * identifiers of their own. Attributed by the audio generation's CallKit UUID
+ * when the native layer tags one, else by time only when unambiguous
+ * (call-attribution.ts); otherwise they go to the device trace.
+ */
 const SESSION_WIDE_EVENTS = new Set([
   "audio_session_activated",
   "audio_device_enabled",
@@ -257,7 +267,35 @@ function findFinishedTrace(ids: CallIds): Trace | null {
   return null;
 }
 
-/** The call a session-wide event belongs to: the most recently active one. */
+/**
+ * Call traces a session-wide native event could belong to: those still open,
+ * and those finished inside the late-event window (whose re-upload then
+ * carries the late events; see pushEvent).
+ */
+function sessionCandidates(): AttributionCandidate[] {
+  const now = Date.now();
+  const out: AttributionCandidate[] = [];
+  const add = (trace: Trace) => {
+    if (trace.kind !== "call") return;
+    out.push({
+      traceId: trace.traceId,
+      callkitUuid: trace.callkitUuid,
+      startedAt: trace.startedAt,
+      endedAt: trace.endedAt,
+    });
+  };
+  for (const trace of traces.values()) if (!trace.finished) add(trace);
+  for (const entry of recentlyFinished.values()) {
+    if (now - entry.finishedAt <= LATE_EVENT_WINDOW_MS) add(entry.trace);
+  }
+  return out;
+}
+
+function traceById(traceId: string): Trace | null {
+  return traces.get(traceId) ?? recentlyFinished.get(traceId)?.trace ?? null;
+}
+
+/** The call a JS event with no identifiers belongs to: the most recently active one. */
 function liveTrace(): Trace | null {
   let latest: Trace | null = null;
   for (const trace of traces.values()) {
@@ -604,7 +642,13 @@ export async function drainNativeDiagnostics(): Promise<void> {
           if (trace.direction === "unknown") trace.direction = "inbound";
         }
       } else if (SESSION_WIDE_EVENTS.has(entry.event)) {
-        trace = liveTrace() ?? deviceBucket(at);
+        const owner = attributeSessionEvent(
+          { t: at, audioCallUuid: audioCallUuidOf(entry.data) },
+          sessionCandidates()
+        );
+        const found = owner ? traceById(owner.traceId) : null;
+        trace = found ?? deviceBucket(at);
+        if (found && owner) entry.data = { ...entry.data, attributedBy: owner.by };
       } else {
         trace = deviceBucket(at);
       }
