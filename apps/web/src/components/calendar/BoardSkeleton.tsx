@@ -67,7 +67,7 @@ export function BoardSkeleton() {
           </div>
         </div>
 
-        <div className="flex min-h-0 flex-1 gap-5 overflow-x-auto overflow-y-hidden overscroll-x-contain pb-2 w-full">
+        <div className="flex min-h-0 flex-1 gap-5 overflow-x-auto scrollbar-autohide overflow-y-hidden overscroll-x-contain pb-2 w-full">
           {SKELETON_STAGES.map((label, index) => (
             <SkeletonColumn
               key={label}

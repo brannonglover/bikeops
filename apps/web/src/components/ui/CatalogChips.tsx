@@ -28,7 +28,7 @@ export function CatalogChips({
     <div
       role="group"
       aria-label="Filter by category"
-      className="-mx-1 mb-4 flex gap-2 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible"
+      className="-mx-1 mb-4 flex gap-2 overflow-x-auto scrollbar-autohide px-1 pb-1 sm:flex-wrap sm:overflow-visible"
     >
       <button
         type="button"

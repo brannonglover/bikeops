@@ -776,7 +776,7 @@ export default function CustomerChatPage() {
         </header>
 
         <div className="relative flex-1 min-h-0">
-        <div ref={messagesScrollRef} onScroll={handleMessagesScroll} className="absolute inset-0 overflow-y-auto p-4 space-y-3">
+        <div ref={messagesScrollRef} onScroll={handleMessagesScroll} className="absolute inset-0 overflow-y-auto scrollbar-autohide p-4 space-y-3">
           {messages.map((msg) => {
             const isSystem = msg.sender === "SYSTEM";
             return (

@@ -54,7 +54,7 @@ export function NewJobModal({ isOpen, onClose, onSuccess }: NewJobModalProps) {
           </button>
         </div>
         <div
-          className="overflow-y-auto overflow-x-hidden p-4 sm:p-6 flex-1 min-w-0 overscroll-contain contain-overflow"
+          className="overflow-y-auto scrollbar-autohide overflow-x-hidden p-4 sm:p-6 flex-1 min-w-0 overscroll-contain contain-overflow"
           style={{ touchAction: "pan-y" }}
         >
           <JobForm onSuccess={handleSuccess} embedded />

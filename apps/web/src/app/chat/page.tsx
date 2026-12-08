@@ -1387,7 +1387,7 @@ function ChatPageContent() {
               ))}
             </div>
           </div>
-          <div className="flex-1 overflow-y-auto">
+          <div className="flex-1 overflow-y-auto scrollbar-autohide">
             {showArchived && archivedLoading ? (
               <p className="p-4 text-slate-500 text-sm">Loading archived…</p>
             ) : searchLoading ? (
@@ -1570,7 +1570,7 @@ function ChatPageContent() {
                 <div
                   ref={messagesScrollRef}
                   onScroll={handleMessagesScroll}
-                  className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain touch-pan-y"
+                  className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain touch-pan-y scrollbar-autohide"
                 >
                   <div className="p-4 space-y-3">
                     {loadingOlder ? (
@@ -1823,7 +1823,7 @@ function ChatPageContent() {
                 className="mt-3 w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
               />
             </div>
-            <div className="flex-1 overflow-y-auto max-h-64">
+            <div className="flex-1 overflow-y-auto scrollbar-autohide max-h-64">
               {filteredCustomers.length === 0 ? (
                 <p className="p-4 text-slate-500 text-sm">No customers found</p>
               ) : (

@@ -11,7 +11,7 @@ A failed test is only useful with its trace, so note the time of every test call
 ## Before you start
 
 1. The backend with the `CallTrace` migration is deployed to production. Without it, traces wait on the phone and retry; calls still work.
-2. The internal build (EAS build `019ac8ae-1630-4514-b13b-8b4c3ef35431`) is installed on the test iPhone from its EAS install link. It reports version 1.47.0 (202604071266), the same as the App Store build, so it replaces the App Store app on the phone. To tell them apart, check for the `callkit_incoming_report_requested` event in the first trace. Reinstall from the App Store to go back.
+2. The follow-up internal build (EAS build `5eeb5c7f-ffd7-47bc-a1af-9d1de337bf26`, 1.47.0 build 202604071267) is installed on the test iPhone from its EAS install link, in Safari. It replaces the App Store app (202604071266) and the first internal build (`019ac8ae`, also 202604071266). To confirm which build a trace came from, look for `path` on `voip_push_completion_called` and a `calling_readiness` event: only the follow-up build records them.
 3. Sign in as BBM staff and open the Calls tab once. This registers the phone for incoming calls.
 4. Keep a second phone to act as the caller. For the multi-device tests, use a second staff device signed in too.
 5. For each test, write down:
@@ -31,7 +31,7 @@ Both builds use the same bundle ID (`com.brannonglover.bikeops.app`), the same p
 **Installing the internal build:** install it over the App Store app from the EAS link. Data and sign-in are kept. Open the app once so it registers again.
 
 **Going back to the App Store build (rollback):**
-1. Delete the app from the phone. Both builds report the same version (1.47.0, 202604071266), so the App Store shows "Open" instead of offering to reinstall while the internal build is installed.
+1. Delete the app from the phone. The internal build's number is the same as or higher than the App Store's, so the App Store shows "Open" instead of offering to reinstall while the internal build is installed.
 2. Reinstall BikeOps from the App Store.
 3. Sign in as staff. Open the Calls tab once and allow notifications and the microphone if asked. This registers the phone with Twilio and stores its push token.
 4. Make one test call to confirm it rings.
@@ -58,19 +58,59 @@ For an answer from the lock screen, the trace should show these events in order:
 | 1 | `voip_push_received` | native | iOS delivered the VoIP push. |
 | 2 | `invite_received` | native | Twilio turned the push into a call invite. |
 | 3 | `callkit_incoming_report_requested` | native | The app asked CallKit to show the call. |
-| 4 | `voip_push_completion_called` | native | The push handler returned. If this comes **before** #3, the PushKit fix becomes a blocker. |
-| 5 | `callkit_incoming_reported` with `error: null` | native | CallKit is showing the call. |
+| 4 | `callkit_incoming_reported` with `error: null` | native | CallKit is showing the call. |
+| 5 | `voip_push_completion_called` with `path: reported` | native | The push completed, after CallKit confirmed. It must come **after** #4, exactly once per push. |
 | 6 | `callkit_answer_action` | native | You swiped to answer. This sets the audio claim. |
 | 7 | `callkit_answer_fulfilled` | native | |
-| 8 | `audio_session_activated`, then `audio_device_enabled` (`enabled: true`) | native | CallKit handed over the audio session. |
+| 8 | `audio_session_activated`, then `audio_device_enabled` (`enabled: true`) | native | CallKit handed over the audio session. Both carry this call's UUID as `audioCallUuid`. Health may show `activating: waiting_for_audio_device` between them, never `failed`. |
 | 9 | `call_connected` / `sdk_connected` | native / js | |
 | 10 | `call_completion_settled` (`reason: connected`) | native | |
 | 11 | `audio_health_changed`, ending at `verified` with inbound and outbound `flowing` | js | |
-| 12 | `call_disconnected`, `audio_claim_released`, `audio_session_deactivated` | native | |
+| 12 | `call_disconnected`, `audio_claim_released`, `audio_session_deactivated` | native | The deactivation and nearby `audio_route_changed` are in this call's trace, with `attributedBy: callkit_uuid`, not in the device trace. |
 
 An answer from inside the app also has `answer_requested` (js), `answer_requested_in_app` and `callkit_answer_transaction` (native) before #6.
 
 Media health is recorded only for diagnostics. **Verified** means packets moved both ways. It does not prove that either person could hear.
+
+## Regression checklist for the follow-up build
+
+Run these first, in order, on build 202604071267. Each needs only the phone and a caller. They check the five fixes and that working behaviour (fast audio, routing, voicemail) didn't change.
+
+**R1. Install and microphone prompt (fix 2)**
+- **Steps:** Delete BikeOps. Install the follow-up build. Sign in as staff, with the app open and no call coming in.
+- **Expected:** iOS asks for the microphone now, before any call. Allow it. The Calls tab shows no warning banner.
+- **Failure:** no prompt until a call; a banner while access is granted.
+
+**R2. Answer from the lock screen (fixes 1, 3, 4, 5, and the baseline)**
+- **Steps:** Lock the phone. Call and answer. Talk both ways for at least 20 s, with a few seconds of silence on each side. Hang up from the caller.
+- **Expected:** no microphone prompt; audio both ways at once, as on the 18:12 call.
+- **Trace:**
+  - `voip_push_completion_called` once, `path: reported`, after `callkit_incoming_reported`.
+  - Answer → `audio_session_activated` around 250–350 ms; answer → connected around 1.0–1.2 s.
+  - Final health `verified`, inbound and outbound `flowing`; worst health is not `failed` or `degraded`.
+  - `media_sample` `rx` and `tx` grow (not 0 / 0).
+  - `audio_session_deactivated` in the call's trace with `attributedBy: callkit_uuid`.
+- **Failure:** any of the above missing; `failed: audio_device_disabled` anywhere in the trace; `media_sample` stuck at 0.
+
+**R3. Unanswered call goes to voicemail (routing unchanged)**
+- **Steps:** Call and don't answer. Stay on the line and leave a message.
+- **Expected:** rings about 20 s, then the voicemail greeting; the recording arrives.
+- **Trace:** `voip_push_completion_called` `path: reported`, then `invite_cancelled`.
+
+**R4. Microphone denied (fix 2, and the open question in the audit)**
+- **Steps:** Settings → Privacy & Security → Microphone → turn BikeOps off. (iOS closes the app.) Open BikeOps and go to the Calls tab. Then call the shop.
+- **Expected:**
+  - The Calls tab shows "Microphone access is off — this phone won't ring for calls"; tapping it opens Settings.
+  - This phone does **not** ring. Other signed-in staff phones still ring. With none, the caller still reaches voicemail: straight away, or after the 20 s ring if Twilio waits it out. Note which, since it hasn't been measured yet.
+- **Then:** turn the microphone back on, return to the app (no restart needed if iOS didn't end it). The banner goes away within a few seconds, and the next call rings.
+- **Failure:** the phone rings while access is off; the caller hears ringing with nobody able to answer; the banner stays after access is restored.
+
+**R5. Two calls in a row (fix 4)**
+- **Steps:** Answer a call, hang up, and call again within 10 s. Answer the second.
+- **Expected:** both calls have audio.
+- **Trace:** each call's `audio_session_*` and `audio_route_changed` events carry that call's own `audioCallUuid` and sit in that call's trace. None of the first call's teardown appears in the second call's trace.
+
+Then continue with the remaining Phase 0C tests below: 2, 3, 4, 6, 7, 8, 9, 10, 11 and 12 (test 1 and test 5 are covered by R2; R3 covers voicemail routing).
 
 ## Tests
 

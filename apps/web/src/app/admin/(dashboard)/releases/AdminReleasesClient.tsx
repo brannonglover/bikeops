@@ -166,7 +166,7 @@ export function AdminReleasesClient() {
             No drafts yet. Merge to <code className="text-xs">main</code> to generate one.
           </p>
         ) : (
-          <ul className="max-h-[70vh] divide-y divide-slate-100 overflow-auto">
+          <ul className="max-h-[70vh] divide-y divide-slate-100 overflow-auto scrollbar-autohide">
             {releases.map((release) => (
               <li key={release.id}>
                 <button

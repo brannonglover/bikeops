@@ -176,7 +176,7 @@ export function NewReservationModal({
         aria-label="Close"
         onClick={onClose}
       />
-      <div className="relative z-10 max-h-[90vh] w-full max-w-lg overflow-auto rounded-2xl bg-white p-5 shadow-xl dark:bg-slate-900">
+      <div className="relative z-10 max-h-[90vh] w-full max-w-lg overflow-auto scrollbar-autohide rounded-2xl bg-white p-5 shadow-xl dark:bg-slate-900">
         <div className="mb-4 flex items-center justify-between">
           <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
             New Reservation

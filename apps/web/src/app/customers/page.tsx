@@ -757,7 +757,7 @@ function CustomersPageContent() {
               <p className="text-sm font-medium text-slate-700 mb-2">
                 Preview
               </p>
-              <div className="overflow-x-auto border border-slate-200 rounded-lg">
+              <div className="overflow-x-auto scrollbar-autohide border border-slate-200 rounded-lg">
                 <table className="min-w-full text-sm">
                   <thead>
                     <tr className="bg-slate-50">
@@ -828,7 +828,7 @@ function CustomersPageContent() {
                   {importResult.errors.length} row
                   {importResult.errors.length !== 1 ? "s" : ""} had issues:
                 </p>
-                <ul className="mt-1 text-sm list-disc list-inside max-h-32 overflow-y-auto">
+                <ul className="mt-1 text-sm list-disc list-inside max-h-32 overflow-y-auto scrollbar-autohide">
                   {importResult.errors.slice(0, 10).map((e) => (
                     <li key={e.row}>
                       Row {e.row}: {e.message}

@@ -113,7 +113,7 @@ export function StageColumn({
           {jobs.length}
         </span>
       </div>
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto px-0.5">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto scrollbar-autohide px-0.5">
         {disableWithinColumnSort ? (
           cards
         ) : (

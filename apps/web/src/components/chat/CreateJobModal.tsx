@@ -300,7 +300,7 @@ export function CreateJobModal({
         </div>
 
         <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
-          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto scrollbar-autohide p-4">
             {data?.customer.provisional && (
               <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
                 This contact is still just the number they texted from. Create the
@@ -465,7 +465,7 @@ export function CreateJobModal({
                   {serviceListSummary && (
                     <p className="mb-2 text-xs text-slate-500">{serviceListSummary}</p>
                   )}
-                  <div className="max-h-72 space-y-1 overflow-y-auto rounded-lg border border-slate-200 p-2">
+                  <div className="max-h-72 space-y-1 overflow-y-auto scrollbar-autohide rounded-lg border border-slate-200 p-2">
                     {filteredServices.map((service) => {
                       const requests = requestsByService.get(service.id) ?? [];
                       return (

@@ -56,7 +56,7 @@ export default function RentalsPage() {
       </div>
 
       <div className="border-b border-slate-200 dark:border-slate-700">
-        <nav className="-mb-px flex gap-1 overflow-x-auto" aria-label="Rentals sections">
+        <nav className="-mb-px flex gap-1 overflow-x-auto scrollbar-autohide" aria-label="Rentals sections">
           {TABS.map((t) => {
             const active = tab === t.id;
             return (

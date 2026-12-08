@@ -4,6 +4,7 @@ import { getServerSession } from "next-auth";
 import { AppShell } from "@/components/AppShell";
 import { AuthProvider } from "@/components/AuthProvider";
 import { PostHogProvider } from "@/components/PostHogProvider";
+import { ScrollbarAutoHide } from "@/components/ScrollbarAutoHide";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import { authOptions } from "@/lib/auth";
 import { getAppBranding } from "@/lib/app-settings";
@@ -56,6 +57,7 @@ export default async function RootLayout({
         />
       </head>
       <body className="antialiased bg-mesh text-foreground min-h-screen font-sans flex">
+        <ScrollbarAutoHide />
         <ThemeProvider>
           <AuthProvider>
             <PostHogProvider>

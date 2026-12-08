@@ -339,7 +339,7 @@ export function TaxSetAsideCard() {
         )}
 
         {earlier.length > 0 && (
-          <div className="mt-5 border-t border-slate-100 pt-4 overflow-x-auto">
+          <div className="mt-5 border-t border-slate-100 pt-4 overflow-x-auto scrollbar-autohide">
             <table className="min-w-full text-sm">
               <thead>
                 <tr className="text-slate-500">

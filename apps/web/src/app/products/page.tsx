@@ -926,7 +926,7 @@ export default function ProductsPage() {
           {importPreview.sampleRows.length > 0 && (
             <div>
               <p className="text-sm font-medium text-slate-700 mb-2">Preview</p>
-              <div className="overflow-x-auto border border-slate-200 rounded-lg">
+              <div className="overflow-x-auto scrollbar-autohide border border-slate-200 rounded-lg">
                 <table className="min-w-full text-sm">
                   <thead>
                     <tr className="bg-slate-50">

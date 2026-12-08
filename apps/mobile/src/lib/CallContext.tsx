@@ -9,6 +9,7 @@ import {
 } from "react";
 import { AppState, Pressable, Text, View } from "react-native";
 import * as Notifications from "expo-notifications";
+import { getRecordingPermissionsAsync, requestRecordingPermissionsAsync } from "expo-audio";
 import { Ionicons } from "@expo/vector-icons";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -29,7 +30,18 @@ import {
   registerForIncomingCalls,
   unregisterForIncomingCalls,
 } from "@/lib/voice";
-import { flushCallDiagnostics, persistCallDiagnostics } from "@/lib/call-diagnostics";
+import {
+  flushCallDiagnostics,
+  persistCallDiagnostics,
+  recordCallEvent,
+} from "@/lib/call-diagnostics";
+import {
+  desiredRegistration,
+  microphoneAccessFrom,
+  shouldPromptForMicrophone,
+  type MicrophoneAccess,
+  type RegistrationTarget,
+} from "@/lib/calling-readiness";
 import { useTheme } from "@/lib/ThemeContext";
 import { formatPhoneNumber } from "@/lib/format";
 import { CallScreen } from "@/components/calls/CallScreen";
@@ -42,15 +54,23 @@ export type RegistrationState = {
 
 const REGISTRATION_IDLE: RegistrationState = { status: "idle", error: null };
 
+const MICROPHONE_OFF: RegistrationState = {
+  status: "failed",
+  error: "Microphone access is off — this phone won't ring for calls",
+};
+
 /**
- * Folds the two things a ring depends on into the one state screens show.
- * A failure in either wins, notifications first because that one the user can
- * fix from Settings; otherwise the device is only "registered" once both are.
+ * Folds the things a ring depends on into the one state screens show. A
+ * failure in any wins, microphone and notifications first because those the
+ * user can fix from Settings; otherwise the device is only "registered" once
+ * all are.
  */
 function combineRegistration(
+  microphone: MicrophoneAccess,
   permission: RegistrationState,
   voice: RegistrationState
 ): RegistrationState {
+  if (microphone === "denied") return MICROPHONE_OFF;
   if (permission.status === "failed") return permission;
   if (voice.status === "failed") return voice;
   if (permission.status === "registering" || voice.status === "registering") {
@@ -341,7 +361,8 @@ export function CallProvider({ children }: { children: ReactNode }) {
   const [permission, setPermission] = useState<RegistrationState>(REGISTRATION_IDLE);
   const [voiceRegistration, setVoiceRegistration] =
     useState<RegistrationState>(REGISTRATION_IDLE);
-  const registration = combineRegistration(permission, voiceRegistration);
+  const [microphone, setMicrophone] = useState<MicrophoneAccess>("unknown");
+  const registration = combineRegistration(microphone, permission, voiceRegistration);
 
   // The full call screen is the default; minimizing trades it for the banner.
   const [minimized, setMinimized] = useState(false);
@@ -445,71 +466,147 @@ export function CallProvider({ children }: { children: ReactNode }) {
     voiceOpsRef.current = voiceOpsRef.current.then(op).catch(() => {});
   }, []);
 
+  const staffUserId = staffUser ? staffUser.id : null;
+  const callIdle = state.status === "idle";
+  const callIdleRef = useRef(callIdle);
+  callIdleRef.current = callIdle;
+
   /**
-   * Registers this device with Twilio for as long as a staff member is signed
-   * in, so the server's native-ring path (<Dial><Client>) can reach it. On the
-   * old queue path the registration simply goes unused — see
-   * registerForIncomingCalls.
+   * Microphone permission, settled before this device is registered to ring.
+   *
+   * Asked in the foreground, while no call is ringing or live, the first time
+   * a staff member is signed in, so the prompt never lands in the middle of
+   * answering a customer. Rechecked on every return to the foreground and
+   * whenever a call ends (a prompt deferred by a call is shown then).
+   */
+  useEffect(() => {
+    if (staffUserId === null) {
+      setMicrophone("unknown");
+      return;
+    }
+    let cancelled = false;
+
+    const check = async () => {
+      try {
+        let access = microphoneAccessFrom(await getRecordingPermissionsAsync());
+        if (
+          shouldPromptForMicrophone({
+            access,
+            appActive: AppState.currentState === "active",
+            callIdle: callIdleRef.current,
+          })
+        ) {
+          access = microphoneAccessFrom(await requestRecordingPermissionsAsync());
+        }
+        if (!cancelled) setMicrophone(access);
+      } catch (error) {
+        // Unreadable is not "denied": leave the registration as it stands.
+        console.warn("[voice] reading microphone permission failed:", error);
+        if (!cancelled) setMicrophone("unknown");
+      }
+    };
+
+    if (callIdle) void check();
+    const sub = AppState.addEventListener("change", (next) => {
+      if (next === "active" && callIdleRef.current) void check();
+    });
+    return () => {
+      cancelled = true;
+      sub.remove();
+    };
+  }, [staffUserId, callIdle]);
+
+  // The readiness the device ended up with, in its diagnostics.
+  useEffect(() => {
+    if (staffUserId === null) return;
+    recordCallEvent("calling_readiness", {}, { data: { microphone } });
+  }, [staffUserId, microphone]);
+
+  /**
+   * Keeps this device's Twilio registration where it should be (see
+   * desiredRegistration): registered while a staff member is signed in and
+   * the microphone is available, unregistered on sign-out or when access is
+   * denied or revoked. Unregistering removes only this device's push
+   * binding, so the shop's other phones keep ringing, and with none left
+   * the caller still reaches voicemail.
+   *
+   * Register and unregister run one at a time, in order (queueVoiceOp), and
+   * each run reads the target as it stands when it starts, not when it was
+   * queued: a quick sign-out, or a permission change mid-registration, ends
+   * with the device where the latest state says, never where a stale one did.
    *
    * Keyed on the user id rather than the user object: auth re-reads the
    * cached session on every foreground, handing back an equal user in a new
    * object, and that is no reason to register again. A failed attempt is
-   * retried on the next foreground instead.
+   * retried on the next foreground.
    */
-  const staffUserId = staffUser ? staffUser.id : null;
+  const targetRef = useRef<RegistrationTarget | null>(null);
+  const appliedRef = useRef<RegistrationTarget | "unknown">("unknown");
+  const retryRef = useRef(false);
   const wasSignedInRef = useRef(false);
-  useEffect(() => {
-    if (staffUserId === null) {
-      setVoiceRegistration(REGISTRATION_IDLE);
-      if (wasSignedInRef.current) {
-        wasSignedInRef.current = false;
-        queueVoiceOp(async () => {
-          try {
-            await unregisterForIncomingCalls();
-            console.log("[voice] unregistered for incoming calls");
-          } catch (error) {
-            console.warn("[voice] unregistering for incoming calls failed:", error);
-          }
-        });
-      }
-      return;
-    }
 
-    wasSignedInRef.current = true;
-    let cancelled = false;
-    let failed = false;
-
-    const register = () =>
-      queueVoiceOp(async () => {
-        if (cancelled) return;
+  const reconcileRegistration = useCallback(() => {
+    queueVoiceOp(async () => {
+      const target = targetRef.current;
+      if (target === null || (target === appliedRef.current && !retryRef.current)) return;
+      if (target === "registered") {
         setVoiceRegistration({ status: "registering", error: null });
         try {
           await registerForIncomingCalls();
-          failed = false;
+          appliedRef.current = "registered";
+          retryRef.current = false;
           console.log("[voice] registered for incoming calls");
-          if (!cancelled) setVoiceRegistration({ status: "registered", error: null });
+          // A newer target was queued behind this run, and sets its own state.
+          if (targetRef.current === "registered") {
+            setVoiceRegistration({ status: "registered", error: null });
+          }
         } catch (error) {
-          failed = true;
+          retryRef.current = true;
           console.warn("[voice] registering for incoming calls failed:", error);
-          if (!cancelled) {
+          if (targetRef.current === "registered") {
             setVoiceRegistration({
               status: "failed",
               error: "This phone couldn't sign up to ring for incoming calls",
             });
           }
         }
-      });
-
-    register();
-    const sub = AppState.addEventListener("change", (next) => {
-      if (next === "active" && failed) register();
+      } else {
+        try {
+          await unregisterForIncomingCalls();
+          appliedRef.current = "unregistered";
+          retryRef.current = false;
+          console.log("[voice] unregistered for incoming calls");
+        } catch (error) {
+          retryRef.current = true;
+          console.warn("[voice] unregistering for incoming calls failed:", error);
+        }
+      }
     });
+  }, [queueVoiceOp]);
 
-    return () => {
-      cancelled = true;
-      sub.remove();
-    };
-  }, [staffUserId, queueVoiceOp]);
+  useEffect(() => {
+    const signedIn = staffUserId !== null;
+    const target = desiredRegistration({
+      signedIn,
+      wasSignedIn: wasSignedInRef.current,
+      microphone,
+    });
+    if (signedIn) {
+      wasSignedInRef.current = true;
+    } else if (target === "unregistered") {
+      wasSignedInRef.current = false;
+    }
+    if (target !== "registered") setVoiceRegistration(REGISTRATION_IDLE);
+    targetRef.current = target;
+    if (target !== null) reconcileRegistration();
+  }, [staffUserId, microphone, reconcileRegistration]);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (next) => {
+      if (next === "active" && retryRef.current) reconcileRegistration();
+    });
+    return () => sub.remove();
+  }, [reconcileRegistration]);
 
   /**
    * Whether notifications can reach this device.

@@ -122,7 +122,7 @@ export function ThreadCallCard({ call }: { call: ThreadCall }) {
               {showTranscript ? "Hide transcript" : "Show transcript"}
             </button>
             {showTranscript ? (
-              <div className="mt-2 max-h-80 space-y-1.5 overflow-y-auto rounded-xl border border-slate-200 bg-white p-3">
+              <div className="mt-2 max-h-80 space-y-1.5 overflow-y-auto scrollbar-autohide rounded-xl border border-slate-200 bg-white p-3">
                 {transcript.map((line, index) => (
                   <p key={index} className="text-[13px] leading-snug">
                     {line.speaker ? (

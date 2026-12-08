@@ -861,7 +861,7 @@ export function KanbanBoard({ initialJobs }: { initialJobs?: Job[] }) {
                     <RefreshCw className="h-4 w-4" aria-hidden />
                   </button>
                 </div>
-                <ul className="max-h-[180px] divide-y divide-surface-border-subtle overflow-y-auto">
+                <ul className="max-h-[180px] divide-y divide-surface-border-subtle overflow-y-auto scrollbar-autohide">
                   {pendingApprovals.map((job) => (
                     <li key={job.id} className="px-3 py-2">
                       <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3">
@@ -990,7 +990,7 @@ export function KanbanBoard({ initialJobs }: { initialJobs?: Job[] }) {
         <p className="md:hidden text-xs font-medium text-slate-400 -mb-1 flex-shrink-0">
           Swipe columns to browse — on mobile, use Status on a card to move it
         </p>
-        <div className="flex min-h-0 flex-1 gap-5 overflow-x-auto overflow-y-hidden overscroll-x-contain pb-2 w-full">
+        <div className="flex min-h-0 flex-1 gap-5 overflow-x-auto scrollbar-autohide overflow-y-hidden overscroll-x-contain pb-2 w-full">
           {visibleStages.map((stage) => (
             <StageColumn
               key={stage}
