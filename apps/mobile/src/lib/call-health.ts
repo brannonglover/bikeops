@@ -36,6 +36,7 @@ export type AudioHealthReason =
   | "waiting_for_audio_session"
   | "waiting_for_audio_device"
   | "audio_session_not_activated"
+  | "audio_session_lost"
   | "audio_device_disabled"
   | "waiting_for_media_samples"
   | "media_flowing"
@@ -78,6 +79,12 @@ export type AudioHealthInput = {
    * `sessionTracked` is for.
    */
   audioSessionActivatedAt: number | null;
+  /**
+   * When an active session was deactivated, while it stays inactive; null
+   * otherwise. Callers pass it only while the call is live: deactivation as
+   * part of ending a call is teardown, not loss (see call-audio-tracker.ts).
+   */
+  audioSessionLostAt?: number | null;
   /** Whether Twilio's audio device is enabled, as last reported natively. */
   audioDeviceEnabled: boolean;
   /**
@@ -150,6 +157,7 @@ export function classifyAudioHealth(input: AudioHealthInput): AudioHealthResult 
     now,
     audioRequestedAt,
     audioSessionActivatedAt,
+    audioSessionLostAt = null,
     audioDeviceEnabled,
     audioDeviceReportedAt = null,
     sessionTracked,
@@ -162,6 +170,10 @@ export function classifyAudioHealth(input: AudioHealthInput): AudioHealthResult 
   const sessionActive = sessionTracked ? audioSessionActivatedAt !== null : connectedAt !== null;
 
   if (!sessionActive) {
+    // The call had audio and lost it: a real failure, not slow activation.
+    if (sessionTracked && audioSessionLostAt !== null) {
+      return { health: "failed", reason: "audio_session_lost", ...unknown };
+    }
     if (audioRequestedAt === null) {
       return { health: "inactive", reason: "no_call_audio_requested", ...unknown };
     }

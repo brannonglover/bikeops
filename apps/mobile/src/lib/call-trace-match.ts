@@ -1,0 +1,59 @@
+/**
+ * Which call trace an event's identifiers belong to.
+ *
+ * Leg identifiers (CallKit UUID, CallSid) name one attempt at a call. Our
+ * call id names the Call row, which every attempt shares (a retried answer,
+ * a callback). So leg identifiers decide first: an event from an earlier
+ * attempt finds that attempt's trace, even after it finished, and never a
+ * newer one. The call id alone matches only an open trace whose own leg ids
+ * don't contradict the event's.
+ *
+ * Pure, with no React Native imports, so it can be exercised directly.
+ */
+export type CallIds = {
+  callId?: string | null;
+  callSid?: string | null;
+  callkitUuid?: string | null;
+};
+
+export type MatchableTrace = {
+  callId: string | null;
+  callSid: string | null;
+  callkitUuid: string | null;
+};
+
+export function legMatches(trace: MatchableTrace, ids: CallIds): boolean {
+  return Boolean(
+    (ids.callkitUuid && trace.callkitUuid === ids.callkitUuid) ||
+      (ids.callSid && trace.callSid === ids.callSid)
+  );
+}
+
+/** No leg identifier on the event contradicts one the trace already has. */
+export function legCompatible(trace: MatchableTrace, ids: CallIds): boolean {
+  return !(
+    (ids.callkitUuid && trace.callkitUuid && trace.callkitUuid !== ids.callkitUuid) ||
+    (ids.callSid && trace.callSid && trace.callSid !== ids.callSid)
+  );
+}
+
+/**
+ * The trace for `ids`: an open trace by leg ids, else a recently finished
+ * one by leg ids, else an open trace by call id that no leg id contradicts.
+ */
+export function pickTrace<T extends MatchableTrace>(
+  open: Iterable<T>,
+  recentlyFinished: Iterable<T>,
+  ids: CallIds
+): T | null {
+  if (!ids.callId && !ids.callSid && !ids.callkitUuid) return null;
+  const openList = [...open];
+  for (const trace of openList) if (legMatches(trace, ids)) return trace;
+  for (const trace of recentlyFinished) if (legMatches(trace, ids)) return trace;
+  if (ids.callId) {
+    for (const trace of openList) {
+      if (trace.callId === ids.callId && legCompatible(trace, ids)) return trace;
+    }
+  }
+  return null;
+}
