@@ -457,7 +457,7 @@ export default function EmailBroadcastPage() {
                     </div>
                   </div>
                   {expanded && (
-                    <pre className="mt-3 max-h-64 overflow-auto rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700 whitespace-pre-wrap break-words font-mono">
+                    <pre className="mt-3 max-h-64 overflow-auto scrollbar-autohide rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700 whitespace-pre-wrap break-words font-mono">
                       {item.bodyHtml}
                     </pre>
                   )}

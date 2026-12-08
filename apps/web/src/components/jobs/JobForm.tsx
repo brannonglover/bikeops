@@ -911,7 +911,7 @@ export function JobForm({ onSuccess, embedded }: JobFormProps) {
                 />
               </div>
               {showDropdown && (customerInput.length > 0 || customers.length > 0) && (
-                <div className="absolute z-10 mt-1 left-0 right-0 min-w-0 bg-white border border-slate-200 rounded-lg shadow-lg max-h-48 overflow-y-auto overflow-x-hidden">
+                <div className="absolute z-10 mt-1 left-0 right-0 min-w-0 bg-white border border-slate-200 rounded-lg shadow-lg max-h-48 overflow-y-auto scrollbar-autohide overflow-x-hidden">
                   {isSearching ? (
                     <div className="px-4 py-3 text-sm text-slate-500">Searching...</div>
                   ) : customers.length === 0 && !showCreateOption ? (
@@ -1117,7 +1117,7 @@ export function JobForm({ onSuccess, embedded }: JobFormProps) {
                   {filteredServices.length} matching service{filteredServices.length === 1 ? "" : "s"}
                 </p>
               )}
-              <div className="border border-slate-200 rounded-lg p-3 max-h-72 overflow-y-auto space-y-2">
+              <div className="border border-slate-200 rounded-lg p-3 max-h-72 overflow-y-auto scrollbar-autohide space-y-2">
                 {servicesLoading && filteredServices.length === 0 ? (
                   <p className="text-sm text-slate-500 py-2">Searching services...</p>
                 ) : (

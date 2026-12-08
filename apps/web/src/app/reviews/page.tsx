@@ -693,7 +693,7 @@ export default function ReviewsSettingsPage() {
         <div className="mb-4">
           <p className="text-xs font-medium text-text-secondary uppercase tracking-wide mb-2">Script embed code</p>
           <div className="flex items-start gap-2">
-            <pre className="flex-1 min-w-0 rounded-lg bg-background border border-surface-border px-3 py-2.5 text-xs text-foreground font-mono whitespace-pre overflow-x-auto" suppressHydrationWarning>{iframeCode || null}</pre>
+            <pre className="flex-1 min-w-0 rounded-lg bg-background border border-surface-border px-3 py-2.5 text-xs text-foreground font-mono whitespace-pre overflow-x-auto scrollbar-autohide" suppressHydrationWarning>{iframeCode || null}</pre>
             {iframeCode ? <CopyButton text={iframeCode} /> : null}
           </div>
         </div>

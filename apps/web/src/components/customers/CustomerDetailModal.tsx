@@ -756,7 +756,7 @@ export function CustomerDetailModal({
     >
       {confirmDialog}
       <div
-        className="bg-white rounded-t-lg sm:rounded-lg shadow-xl max-w-lg w-full max-h-[95vh] sm:max-h-[90vh] overflow-y-auto"
+        className="bg-white rounded-t-lg sm:rounded-lg shadow-xl max-w-lg w-full max-h-[95vh] sm:max-h-[90vh] overflow-y-auto scrollbar-autohide"
         onClick={(e) => e.stopPropagation()}
       >
         {customer ? (

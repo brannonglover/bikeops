@@ -331,7 +331,7 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
               className={
                 isFullBleedStaffMain
                   ? "flex min-h-0 flex-1 flex-col"
-                  : "flex min-h-0 flex-1 flex-col overflow-auto rounded-3xl bg-white p-5 shadow-float ring-1 ring-black/[0.04] dark:bg-surface dark:ring-white/[0.06] sm:p-6"
+                  : "flex min-h-0 flex-1 flex-col overflow-auto scrollbar-autohide rounded-3xl bg-white p-5 shadow-float ring-1 ring-black/[0.04] dark:bg-surface dark:ring-white/[0.06] sm:p-6"
               }
             >
               {children}

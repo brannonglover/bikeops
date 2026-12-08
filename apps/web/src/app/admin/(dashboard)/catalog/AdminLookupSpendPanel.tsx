@@ -120,7 +120,7 @@ export function AdminLookupSpendPanel() {
       </div>
 
       {data.lookups.length > 0 && (
-        <div className="mt-4 overflow-x-auto">
+        <div className="mt-4 overflow-x-auto scrollbar-autohide">
           <table className="min-w-full text-xs">
             <thead className="text-left text-slate-500">
               <tr>

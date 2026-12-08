@@ -259,7 +259,7 @@ export default function ArchivePage() {
             }
             className="flex min-h-0 flex-1 flex-col"
           >
-            <div className="min-h-0 flex-1 overflow-y-auto pb-4">
+            <div className="min-h-0 flex-1 overflow-y-auto scrollbar-autohide pb-4">
               <div className="grid min-h-full auto-rows-[minmax(min-content,1fr)] grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
                 {paginatedJobs.map((job) => (
                   <ArchiveJobCard

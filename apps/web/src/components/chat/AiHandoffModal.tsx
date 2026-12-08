@@ -124,7 +124,7 @@ export function AiHandoffModal({
           </p>
         </div>
 
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto scrollbar-autohide p-4">
           {prose && (
             <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-700">
               {prose}

@@ -28,7 +28,7 @@ export function SettingsSectionNav() {
           <h2 className="text-sm font-semibold text-foreground">Settings</h2>
           <p className="mt-0.5 text-xs text-text-secondary">Workspace setup</p>
         </div>
-        <nav className="mt-1 flex gap-1 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible lg:pb-0">
+        <nav className="mt-1 flex gap-1 overflow-x-auto scrollbar-autohide pb-1 lg:flex-col lg:overflow-visible lg:pb-0">
           {SETTINGS_LINKS.map(({ href, label, icon: Icon }) => {
             const active = pathname === href || pathname.startsWith(`${href}/`);
             return (

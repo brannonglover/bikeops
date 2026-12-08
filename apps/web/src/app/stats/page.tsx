@@ -118,7 +118,7 @@ function RetentionYearComparison({
           </p>
         )}
       </div>
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto scrollbar-autohide">
         <table className="min-w-full text-sm">
           <thead>
             <tr className="text-slate-500">
@@ -330,7 +330,7 @@ export default function StatsPage() {
         {stats.topServices.length === 0 ? (
           <p className="text-slate-500 py-6">No paid services this year.</p>
         ) : (
-          <div className="rounded-xl border border-slate-200 bg-white overflow-x-auto shadow-sm">
+          <div className="rounded-xl border border-slate-200 bg-white overflow-x-auto scrollbar-autohide shadow-sm">
             <table className="min-w-full">
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200">

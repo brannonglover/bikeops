@@ -187,7 +187,7 @@ export function BikeImageSearch({
             ) : error ? (
               <p className="text-sm text-slate-600 py-2 dark:text-slate-300">{error}</p>
             ) : results.length > 0 ? (
-              <div className="grid grid-cols-4 gap-1.5 max-h-56 overflow-y-auto">
+              <div className="grid grid-cols-4 gap-1.5 max-h-56 overflow-y-auto scrollbar-autohide">
                 {results.map((r) => (
                   <button
                     key={r.id}

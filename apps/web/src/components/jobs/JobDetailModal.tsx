@@ -3278,7 +3278,7 @@ export function JobDetailModal({ job: jobProp, isOpen, onClose, onJobUpdated, on
             <p className="text-sm text-slate-500 mb-3 flex-shrink-0">
               Internal record — the customer never sees this.
             </p>
-            <div className="overflow-y-auto flex-1 min-h-0 space-y-2 -mx-1 px-1">
+            <div className="overflow-y-auto scrollbar-autohide flex-1 min-h-0 space-y-2 -mx-1 px-1">
               {CANCELLATION_REASONS.map((reason) => (
                   <label
                     key={reason}
@@ -3353,7 +3353,7 @@ export function JobDetailModal({ job: jobProp, isOpen, onClose, onJobUpdated, on
               The cancellation reason is cleared and the job goes back on the Job
               Board. The customer is not emailed or texted about the move.
             </p>
-            <div className="overflow-y-auto flex-1 min-h-0 space-y-2 -mx-1 px-1">
+            <div className="overflow-y-auto scrollbar-autohide flex-1 min-h-0 space-y-2 -mx-1 px-1">
               {RESTORE_STAGES.map((stage) => (
                 <label
                   key={stage}
@@ -3441,7 +3441,7 @@ export function JobDetailModal({ job: jobProp, isOpen, onClose, onJobUpdated, on
           </button>
         </div>
 
-        <div className="flex overflow-x-auto border-b border-slate-200 flex-shrink-0">
+        <div className="flex overflow-x-auto scrollbar-autohide border-b border-slate-200 flex-shrink-0">
           <button
             onClick={() => setActiveTab("details")}
             className={`flex-1 sm:flex-none whitespace-nowrap px-2 sm:px-6 py-3 text-sm font-medium transition-colors touch-manipulation ${
@@ -3495,7 +3495,7 @@ export function JobDetailModal({ job: jobProp, isOpen, onClose, onJobUpdated, on
         </div>
 
         <div
-          className={`overflow-y-auto p-4 sm:p-6 flex-1 space-y-6 ${
+          className={`overflow-y-auto scrollbar-autohide p-4 sm:p-6 flex-1 space-y-6 ${
             activeTab === "bike_specs" ? "min-h-0" : ""
           }`}
         >
@@ -5143,7 +5143,7 @@ function InvoiceTab({ job, onJobUpdated }: { job: Job; onJobUpdated?: (job: Job)
                         className="w-full px-2 py-1.5 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
                       />
                     </div>
-                    <div className="overflow-y-auto min-h-0 flex-1">
+                    <div className="overflow-y-auto scrollbar-autohide min-h-0 flex-1">
                       {filteredServices.map((s) => {
                         const canAdd = canAddCatalogService(s.id);
                         const isAttached = attachedServiceIds.has(s.id);
@@ -5256,7 +5256,7 @@ function InvoiceTab({ job, onJobUpdated }: { job: Job; onJobUpdated?: (job: Job)
                     className="w-full px-2 py-1.5 text-sm border border-slate-200 rounded-md focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
                   />
                 </div>
-                <div className="overflow-y-auto min-h-0 flex-1">
+                <div className="overflow-y-auto scrollbar-autohide min-h-0 flex-1">
                   {productsLoading && products.length === 0 ? (
                     <p className="px-3 py-2 text-sm text-slate-400">Loading products…</p>
                   ) : filteredProducts.length === 0 ? (
