@@ -3,14 +3,23 @@ import Constants from "expo-constants";
 import { documentDirectory, readAsStringAsync, writeAsStringAsync } from "expo-file-system/legacy";
 import { api } from "@/lib/api";
 import {
-  classifyAudioHealth,
   totalPackets,
-  worseOf,
   type AudioHealth,
   type AudioHealthReason,
   type DirectionHealth,
   type MediaSample,
 } from "@/lib/call-health";
+import {
+  applyAudioEvent,
+  applyMediaSample,
+  applyStatsUnavailable,
+  newAudioTracking,
+  refreshAudio,
+  type AudioTracking,
+  type HealthChange,
+  type TrackerOptions,
+} from "@/lib/call-audio-tracker";
+import { pickTrace } from "@/lib/call-trace-match";
 import {
   attributeSessionEvent,
   audioCallUuidOf,
@@ -69,25 +78,6 @@ type TraceEvent = {
   appState?: string | null;
   mono?: number;
   data?: Record<string, unknown>;
-};
-
-type AudioTracking = {
-  requestedAt: number | null;
-  sessionActivatedAt: number | null;
-  deviceEnabled: boolean;
-  /** When the native layer last reported the device's state. */
-  deviceReportedAt: number | null;
-  connectedAt: number | null;
-  samples: MediaSample[];
-  /** When getStats() began failing, while every read since has failed. */
-  statsUnavailableSince: number | null;
-  health: AudioHealth;
-  reason: AudioHealthReason;
-  inbound: DirectionHealth;
-  outbound: DirectionHealth;
-  /** The worst health seen once audio was requested, and why. */
-  worstHealth: AudioHealth | null;
-  worstReason: AudioHealthReason | null;
 };
 
 type Trace = {
@@ -182,24 +172,6 @@ function newTraceId(): string {
     .slice(2, 8)}`;
 }
 
-function newAudioTracking(): AudioTracking {
-  return {
-    requestedAt: null,
-    sessionActivatedAt: null,
-    deviceEnabled: false,
-    deviceReportedAt: null,
-    connectedAt: null,
-    samples: [],
-    statsUnavailableSince: null,
-    health: "inactive",
-    reason: "no_call_audio_requested",
-    inbound: "unknown",
-    outbound: "unknown",
-    worstHealth: null,
-    worstReason: null,
-  };
-}
-
 function newTrace(kind: Trace["kind"], direction: CallDirection, at: number): Trace {
   return {
     traceId: newTraceId(),
@@ -219,14 +191,6 @@ function newTrace(kind: Trace["kind"], direction: CallDirection, at: number): Tr
   };
 }
 
-function matches(trace: Trace, ids: CallIds): boolean {
-  return Boolean(
-    (ids.callkitUuid && trace.callkitUuid === ids.callkitUuid) ||
-    (ids.callSid && trace.callSid === ids.callSid) ||
-    (ids.callId && trace.callId === ids.callId)
-  );
-}
-
 function hasAnyId(ids: CallIds): boolean {
   return Boolean(ids.callkitUuid || ids.callSid || ids.callId);
 }
@@ -237,35 +201,26 @@ function mergeIds(trace: Trace, ids: CallIds): void {
   if (ids.callId && !trace.callId) trace.callId = ids.callId;
 }
 
+/** The trace for these ids; see pickTrace for the rule. */
 function findTrace(ids: CallIds): Trace | null {
-  if (!hasAnyId(ids)) return null;
-  for (const trace of traces.values()) {
-    if (!trace.finished && matches(trace, ids)) return trace;
-  }
-  return findFinishedTrace(ids);
+  const open = [...traces.values()].filter((trace) => !trace.finished);
+  return pickTrace(open, recentFinishedTraces(), ids);
 }
 
-/** A trace already finished for these ids, still inside the late-event window. */
-function findFinishedTrace(ids: CallIds): Trace | null {
+/** Finished traces still inside the late-event window; older ones are dropped. */
+function recentFinishedTraces(): Trace[] {
   const now = Date.now();
+  const out: Trace[] = [];
   for (const [traceId, entry] of recentlyFinished) {
     if (now - entry.finishedAt > LATE_EVENT_WINDOW_MS) {
       recentlyFinished.delete(traceId);
       continue;
     }
-    // By leg identifiers only. Our call id is shared by every attempt at the
-    // same call (a retried queue answer), so it can't say which one a late
-    // event belongs to.
-    const trace = entry.trace;
-    if (
-      (ids.callkitUuid && trace.callkitUuid === ids.callkitUuid) ||
-      (ids.callSid && trace.callSid === ids.callSid)
-    ) {
-      return trace;
-    }
+    out.push(entry.trace);
   }
-  return null;
+  return out;
 }
+
 
 /**
  * Call traces a session-wide native event could belong to: those still open,
@@ -404,85 +359,44 @@ function scrubValue(value: unknown, depth: number, freeText: boolean): unknown {
   return scrubData(value as Record<string, unknown>, depth + 1);
 }
 
-/** Folds an event into the trace's audio picture and records any change in health. */
-function updateAudio(trace: Trace, name: string, at: number, data?: Record<string, unknown>): void {
-  const audio = trace.audio;
-  switch (name) {
-    case "callkit_answer_fulfilled":
-    case "callkit_start_fulfilled":
-      audio.requestedAt = audio.requestedAt ?? at;
-      break;
-    case "audio_session_activated":
-      audio.sessionActivatedAt = at;
-      break;
-    case "audio_device_enabled":
-      audio.deviceEnabled = data?.enabled === true;
-      audio.deviceReportedAt = at;
-      break;
-    case "audio_session_deactivated":
-      audio.sessionActivatedAt = null;
-      audio.deviceEnabled = false;
-      break;
-    case "call_connected":
-    case "sdk_connected":
-      audio.connectedAt = audio.connectedAt ?? at;
-      // Android reports no session events: the request is the connect.
-      if (Platform.OS !== "ios") audio.requestedAt = audio.requestedAt ?? at;
-      break;
-    default:
-      break;
-  }
-  evaluateAudioHealth(trace, at);
+const TRACKER_OPTIONS: TrackerOptions = {
+  sessionTracked: Platform.OS === "ios",
+  maxSamples: MAX_SAMPLES_KEPT,
+};
+
+/**
+ * Folds an event into the trace's audio picture (call-audio-tracker.ts) and
+ * records any change in health. `explicit`: the trace was found by the
+ * event's own identifiers, so the event may move the call into ending.
+ */
+function updateAudio(
+  trace: Trace,
+  name: string,
+  at: number,
+  data: Record<string, unknown> | undefined,
+  explicit: boolean
+): void {
+  if (trace.kind !== "call") return;
+  recordHealthChange(trace, applyAudioEvent(trace.audio, { name, at, data, explicit }, TRACKER_OPTIONS), at);
 }
 
-function evaluateAudioHealth(trace: Trace, at: number): void {
-  // Health describes the call while it lasts. Once it has ended, the session
-  // deactivating is the normal teardown, not a failure, and must not become
-  // the call's verdict or its worst health.
-  if (trace.endedAt !== null && at >= trace.endedAt) return;
-  const audio = trace.audio;
-  const next = classifyAudioHealth({
-    now: at,
-    audioRequestedAt: audio.requestedAt,
-    audioSessionActivatedAt: audio.sessionActivatedAt,
-    audioDeviceEnabled: audio.deviceEnabled,
-    audioDeviceReportedAt: audio.deviceReportedAt ?? null,
-    sessionTracked: Platform.OS === "ios",
-    connectedAt: audio.connectedAt,
-    samples: audio.samples,
-    statsUnavailableSince: audio.statsUnavailableSince,
-  });
-  if (
-    next.health === audio.health &&
-    next.reason === audio.reason &&
-    next.inbound === audio.inbound &&
-    next.outbound === audio.outbound
-  ) {
-    return;
-  }
-  const previous = audio.health;
-  audio.health = next.health;
-  audio.reason = next.reason;
-  audio.inbound = next.inbound;
-  audio.outbound = next.outbound;
-  const worst = worseOf(
-    audio.worstHealth && audio.worstReason
-      ? { health: audio.worstHealth, reason: audio.worstReason }
-      : null,
-    next
-  );
-  audio.worstHealth = worst?.health ?? null;
-  audio.worstReason = worst?.reason ?? null;
+/**
+ * Active-call changes are audio_health_changed, as before; changes while the
+ * call is ending are audio_teardown_health, kept apart from the call's verdict.
+ */
+function recordHealthChange(trace: Trace, change: HealthChange | null, at: number): void {
+  if (!change) return;
   pushEvent(trace, {
-    name: "audio_health_changed",
+    name: change.kind === "active" ? "audio_health_changed" : "audio_teardown_health",
     t: at,
     source: "js",
     data: {
-      previous,
-      health: next.health,
-      reason: next.reason,
-      inbound: next.inbound,
-      outbound: next.outbound,
+      phase: change.phase,
+      previous: change.previous,
+      health: change.health,
+      reason: change.reason,
+      inbound: change.inbound,
+      outbound: change.outbound,
     },
   });
 }
@@ -498,7 +412,8 @@ export function recordCallEvent(
 ): void {
   try {
     const at = Date.now();
-    const trace = hasAnyId(ids)
+    const explicit = hasAnyId(ids);
+    const trace = explicit
       ? traceFor(ids, options.direction ?? "unknown", at)
       : (liveTrace() ?? deviceBucket(at));
     if (options.direction && trace.direction === "unknown") trace.direction = options.direction;
@@ -509,7 +424,7 @@ export function recordCallEvent(
       appState: AppState.currentState ?? null,
       data: options.data,
     });
-    updateAudio(trace, name, at, options.data);
+    updateAudio(trace, name, at, options.data, explicit);
   } catch {
     // Diagnostics never get in a call's way.
   }
@@ -547,10 +462,6 @@ export function recordMediaSample(ids: CallIds, sample: MediaSample): void {
   try {
     const trace = findTrace(ids);
     if (!trace) return;
-    trace.audio.statsUnavailableSince = null;
-    const samples = trace.audio.samples;
-    samples.push(sample);
-    if (samples.length > MAX_SAMPLES_KEPT) samples.splice(0, samples.length - MAX_SAMPLES_KEPT);
     pushEvent(trace, {
       name: "media_sample",
       t: sample.t,
@@ -564,7 +475,7 @@ export function recordMediaSample(ids: CallIds, sample: MediaSample): void {
         txStreams: sample.sent ? Object.keys(sample.sent).length : 0,
       },
     });
-    evaluateAudioHealth(trace, sample.t);
+    recordHealthChange(trace, applyMediaSample(trace.audio, sample, TRACKER_OPTIONS), sample.t);
   } catch {
     // As above.
   }
@@ -579,9 +490,8 @@ export function recordStatsUnavailable(ids: CallIds, message: string): void {
     const trace = findTrace(ids);
     if (!trace) return;
     const at = Date.now();
-    trace.audio.statsUnavailableSince = trace.audio.statsUnavailableSince ?? at;
     pushEvent(trace, { name: "media_stats_unavailable", t: at, source: "js", data: { message } });
-    evaluateAudioHealth(trace, at);
+    recordHealthChange(trace, applyStatsUnavailable(trace.audio, at, TRACKER_OPTIONS), at);
   } catch {
     // As above.
   }
@@ -595,7 +505,10 @@ export function recordStatsUnavailable(ids: CallIds, message: string): void {
 export function refreshAudioHealth(ids: CallIds): void {
   try {
     const trace = findTrace(ids);
-    if (trace) evaluateAudioHealth(trace, Date.now());
+    if (trace) {
+      const at = Date.now();
+      recordHealthChange(trace, refreshAudio(trace.audio, at, TRACKER_OPTIONS), at);
+    }
   } catch {
     // As above.
   }
@@ -636,7 +549,8 @@ export async function drainNativeDiagnostics(): Promise<void> {
       const at = typeof entry.t === "number" ? entry.t : Date.now();
       const ids = readNativeIds(entry.data);
       let trace: Trace;
-      if (hasAnyId(ids)) {
+      const explicit = hasAnyId(ids);
+      if (explicit) {
         trace = traceFor(ids, entry.event.startsWith("callkit_start") ? "outbound" : "unknown", at);
         if (entry.event === "invite_received" || entry.event === "voip_push_received") {
           if (trace.direction === "unknown") trace.direction = "inbound";
@@ -660,7 +574,7 @@ export async function drainNativeDiagnostics(): Promise<void> {
         appState: entry.appState ?? null,
         data: entry.data,
       });
-      updateAudio(trace, entry.event, at, entry.data);
+      updateAudio(trace, entry.event, at, entry.data, explicit);
       if (NATIVE_TERMINAL_EVENTS.has(entry.event) && trace.kind === "call") {
         markEnded(trace, entry.event, at);
       }
@@ -684,8 +598,10 @@ export function finishCallTrace(ids: CallIds, reason: string): void {
   try {
     const trace = findTrace(ids);
     if (!trace) return;
-    pushEvent(trace, { name: "trace_finished", t: Date.now(), source: "js", data: { reason } });
-    markEnded(trace, reason, Date.now());
+    const at = Date.now();
+    pushEvent(trace, { name: "trace_finished", t: at, source: "js", data: { reason } });
+    updateAudio(trace, "trace_finished", at, { reason }, true);
+    markEnded(trace, reason, at);
   } catch {
     // As above.
   }
