@@ -34,15 +34,18 @@ function sample(t: number, rx: number | null, tx: number | null): MediaSample {
 function replay(steps: Step[], audio: AudioTracking = newAudioTracking()) {
   const changes: HealthChange[] = [];
   for (const step of steps) {
-    const change =
-      step.kind === "event"
-        ? applyAudioEvent(
-            audio,
-            { name: step.name, at: step.at, data: step.data, explicit: step.explicit ?? true },
-            IOS
-          )
-        : applyMediaSample(audio, sample(step.at, step.rx, step.tx), IOS);
-    if (change) changes.push(change);
+    if (step.kind === "event") {
+      changes.push(
+        ...applyAudioEvent(
+          audio,
+          { name: step.name, at: step.at, data: step.data, explicit: step.explicit ?? true },
+          IOS
+        )
+      );
+    } else {
+      const change = applyMediaSample(audio, sample(step.at, step.rx, step.tx), IOS);
+      if (change) changes.push(change);
+    }
   }
   return { audio, changes };
 }
@@ -152,8 +155,9 @@ test("remote hang-up: disconnect, then teardown, keeps the verdict", () => {
   ]);
   assert.equal(audio.health, "verified");
   assert.equal(audio.endingEvent, "call_disconnected");
-  assert.equal(audio.teardownHealth, "failed");
-  assert.equal(audio.teardownReason, "audio_session_lost");
+  // The teardown deactivation is recorded apart, as an interruption at most.
+  assert.equal(audio.teardownHealth, "interrupted");
+  assert.equal(audio.teardownReason, "audio_session_recovering");
 });
 
 test("local hang-up: the hang-up request starts ending before CallKit does", () => {
@@ -299,4 +303,232 @@ test("a new call starting while the last call's teardown is still arriving", () 
   assert.equal(fresh.phase, "connected");
   assert.equal(fresh.endingAt, null);
   assert.equal(fresh.health, "verified");
+});
+
+// --- Interruptions: legitimate pauses versus lost audio. ---
+
+/** Samples every 2 s (the app's real cadence) from `from` to `to`, counters from `start`. */
+function media(from: number, to: number, start: number, rate = 100): Step[] {
+  const out: Step[] = [];
+  for (let t = from, i = 0; t <= to; t += 2000, i += 1) {
+    const n = start + i * rate;
+    out.push({ kind: "sample", at: T0 + t, rx: n, tx: n });
+  }
+  return out;
+}
+/** Samples whose counters stand still: no media at all. */
+const frozen = (from: number, to: number, at: number) => media(from, to, at, 0);
+
+/** Answered, connected and verified by 10.3 s; counters at 500 by then. */
+const LIVE: Step[] = [...R2_ANSWER, ...media(6255, 10255, 100)];
+
+const refresh = (audio: AudioTracking, offset: number) => refreshAudio(audio, T0 + offset, IOS);
+const activeChanges = (changes: HealthChange[]) => changes.filter((c) => c.kind === "active");
+
+test("a route change (e.g. Bluetooth connecting) is recorded, not judged", () => {
+  const { audio, changes } = replay([
+    ...LIVE,
+    ev("audio_route_changed", 10500, { explicit: false, data: { reason: 1 } }),
+    ...media(12255, 18255, 700),
+  ]);
+  assert.equal(audio.health, "verified");
+  assert.equal(audio.worstHealth, "ready");
+  assert.ok(activeChanges(changes).every((c) => c.health !== "interrupted"));
+});
+
+test("a brief deactivation with no known cause is an interruption if it comes back", () => {
+  const { audio } = replay([
+    ...LIVE,
+    ev("audio_session_deactivated", 11000, { explicit: false }),
+  ]);
+  refresh(audio, 12500);
+  assert.equal(audio.health, "interrupted");
+  assert.equal(audio.reason, "audio_session_recovering");
+
+  replay(
+    [
+      ev("audio_session_activated", 13000, { explicit: false }),
+      ev("audio_device_enabled", 13001, { explicit: false, data: { enabled: true } }),
+      // The first sample after resuming has no baseline yet: waiting, not stalled.
+      ...media(13255, 13255, 600),
+    ],
+    audio
+  );
+  assert.equal(audio.health, "ready");
+  assert.equal(audio.reason, "waiting_for_media_samples");
+  replay(media(15255, 21255, 700), audio);
+  assert.equal(audio.health, "verified");
+  assert.equal(audio.worstHealth, "interrupted");
+  assert.equal(audio.worstReason, "audio_session_recovering");
+});
+
+test("a lost session with no known cause fails once the recovery time runs out", () => {
+  const { audio } = replay([...LIVE, ev("audio_session_deactivated", 11000, { explicit: false })]);
+  refresh(audio, 13900);
+  assert.equal(audio.health, "interrupted");
+  refresh(audio, 14100);
+  assert.equal(audio.health, "failed");
+  assert.equal(audio.reason, "audio_session_lost");
+  assert.equal(audio.worstHealth, "failed");
+});
+
+test("a system interruption (Siri, an alarm) pauses the verdict, and media resumes cleanly", () => {
+  const { audio, changes } = replay([
+    ...LIVE,
+    ev("audio_session_interruption", 11000, { explicit: false, data: { interruption: "began" } }),
+    ev("audio_session_deactivated", 11001, { explicit: false }),
+    // Twelve seconds without a packet: a stall, were it not explained.
+    ...frozen(12255, 22255, 500),
+  ]);
+  assert.equal(audio.health, "interrupted");
+  assert.equal(audio.reason, "system_interruption");
+  assert.equal(audio.interruptions, 1);
+
+  replay(
+    [
+      ev("audio_session_interruption", 23000, {
+        explicit: false,
+        data: { interruption: "ended", shouldResume: true },
+      }),
+      ev("audio_session_activated", 23050, { explicit: false }),
+      ev("audio_device_enabled", 23051, { explicit: false, data: { enabled: true } }),
+      ...media(24255, 30255, 600),
+    ],
+    audio
+  );
+  assert.equal(audio.health, "verified");
+  assert.equal(audio.worstHealth, "interrupted");
+  assert.equal(audio.worstReason, "system_interruption");
+  assert.ok(
+    activeChanges(changes).every((c) => c.health !== "failed" && c.health !== "degraded"),
+    "the pause never read as a failure"
+  );
+});
+
+test("an interruption iOS never ends is cleared when the session comes back", () => {
+  const { audio } = replay([
+    ...LIVE,
+    ev("audio_session_interruption", 11000, { explicit: false, data: { interruption: "began" } }),
+    ev("audio_session_deactivated", 11001, { explicit: false }),
+    ev("audio_session_activated", 14000, { explicit: false }),
+    ev("audio_device_enabled", 14001, { explicit: false, data: { enabled: true } }),
+    ...media(14255, 20255, 600),
+  ]);
+  assert.equal(audio.interruptedSince, null);
+  assert.equal(audio.health, "verified");
+});
+
+test("an interruption that never ends can't hide a dead call", () => {
+  const { audio } = replay([
+    ...LIVE,
+    ev("audio_session_interruption", 11000, { explicit: false, data: { interruption: "began" } }),
+    ev("audio_session_deactivated", 11001, { explicit: false }),
+  ]);
+  refresh(audio, 40_000);
+  assert.equal(audio.health, "interrupted");
+  refresh(audio, 41_001);
+  assert.equal(audio.health, "failed");
+  assert.equal(audio.reason, "audio_session_lost");
+});
+
+test("a call held through CallKit stays 'on hold' for as long as it's held", () => {
+  const { audio, changes } = replay([
+    ...LIVE,
+    ev("callkit_set_held_action", 11000, { data: { onHold: true } }),
+    ev("audio_session_deactivated", 11010, { explicit: false }),
+    ...frozen(12255, 70255, 500),
+  ]);
+  refresh(audio, 71_000);
+  assert.equal(audio.health, "interrupted");
+  assert.equal(audio.reason, "call_on_hold");
+
+  replay(
+    [
+      ev("callkit_set_held_action", 72000, { data: { onHold: false } }),
+      ev("audio_session_activated", 72100, { explicit: false }),
+      ev("audio_device_enabled", 72101, { explicit: false, data: { enabled: true } }),
+      ...media(73255, 79255, 600),
+    ],
+    audio
+  );
+  assert.equal(audio.health, "verified");
+  assert.equal(audio.worstReason, "call_on_hold");
+  assert.ok(activeChanges(changes).every((c) => c.health !== "failed" && c.health !== "degraded"));
+});
+
+test("Twilio reconnecting is an interruption, and media is judged afresh after it", () => {
+  const { audio } = replay([
+    ...LIVE,
+    ev("sdk_reconnecting", 11000),
+    ...frozen(12255, 20255, 500),
+  ]);
+  assert.equal(audio.health, "interrupted");
+  assert.equal(audio.reason, "reconnecting");
+
+  replay([ev("sdk_reconnected", 21000), ...media(21255, 27255, 600)], audio);
+  assert.equal(audio.health, "verified");
+  assert.equal(audio.reconnectingSince, null);
+});
+
+test("an interruption while ringing changes nothing", () => {
+  const { audio } = replay([
+    ev("invite_presented", 0),
+    ev("audio_session_interruption", 1000, { explicit: false, data: { interruption: "began" } }),
+  ]);
+  assert.equal(audio.health, "inactive");
+  assert.equal(audio.worstHealth, null);
+});
+
+test("an interruption that begins after ending began is teardown only", () => {
+  const { audio } = replay([
+    ...LIVE,
+    ev("callkit_end_action", 11000),
+    ev("audio_session_interruption", 11100, { explicit: false, data: { interruption: "began" } }),
+    ev("audio_session_deactivated", 11101, { explicit: false }),
+  ]);
+  assert.equal(audio.health, "verified");
+  assert.equal(audio.interruptions, 0);
+  assert.equal(audio.teardownHealth, "interrupted");
+});
+
+// --- Attempt scoping. ---
+
+test("an event with only the Call id reaches the live attempt, not one still tearing down", () => {
+  type T = {
+    name: string;
+    callId: string;
+    callSid: string | null;
+    callkitUuid: string | null;
+    endedAt: number | null;
+  };
+  const ended: T = { name: "ended", callId: "call-1", callSid: "CA-old", callkitUuid: "UUID-OLD", endedAt: T0 };
+  const live: T = { name: "live", callId: "call-1", callSid: null, callkitUuid: null, endedAt: null };
+
+  // Both still open: the old one inside its teardown grace.
+  assert.equal(pickTrace([ended, live], [], { callId: "call-1" })?.name, "live");
+  assert.equal(pickTrace([live, ended], [], { callId: "call-1" })?.name, "live");
+  // Its own late events still find the old attempt by leg id.
+  assert.equal(pickTrace([ended, live], [], { callkitUuid: "UUID-OLD" })?.name, "ended");
+  // With no newer attempt, a late call-id-only event still reaches the ended one.
+  assert.equal(pickTrace([ended], [], { callId: "call-1" })?.name, "ended");
+});
+
+test("statistics and native events from the last call never touch the next call's tracker", () => {
+  // Two trackers, as two traces have; events routed by leg id (above).
+  const old = replay([...LIVE, ev("callkit_end_action", 11000)]).audio;
+  const next = replay(LIVE).audio;
+  // The old call's late teardown and a getStats() resolving after its end.
+  replay(
+    [
+      ev("audio_session_deactivated", 11200, { explicit: false }),
+      ...frozen(12255, 22255, 500),
+      ev("call_disconnected", 11201),
+    ],
+    old
+  );
+  assert.equal(old.health, "verified", "the old call keeps its own live verdict");
+  assert.equal(next.health, "verified");
+  assert.equal(next.endingAt, null);
+  assert.equal(next.sessionActive, true);
+  assert.equal(next.samples.length, LIVE.filter((s) => s.kind === "sample").length);
 });

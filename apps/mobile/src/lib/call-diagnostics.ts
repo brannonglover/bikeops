@@ -377,7 +377,9 @@ function updateAudio(
   explicit: boolean
 ): void {
   if (trace.kind !== "call") return;
-  recordHealthChange(trace, applyAudioEvent(trace.audio, { name, at, data, explicit }, TRACKER_OPTIONS), at);
+  for (const change of applyAudioEvent(trace.audio, { name, at, data, explicit }, TRACKER_OPTIONS)) {
+    recordHealthChange(trace, change, at);
+  }
 }
 
 /**

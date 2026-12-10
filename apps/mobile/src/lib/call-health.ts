@@ -29,7 +29,15 @@
  * Phase 0 uses it for diagnostics only; the call UI does not read it yet.
  */
 
-export type AudioHealth = "inactive" | "activating" | "ready" | "verified" | "degraded" | "failed";
+export type AudioHealth =
+  | "inactive"
+  | "activating"
+  | "ready"
+  | "verified"
+  /** Audio is paused for a known, legitimate reason; not a failure. */
+  | "interrupted"
+  | "degraded"
+  | "failed";
 
 export type AudioHealthReason =
   | "no_call_audio_requested"
@@ -37,6 +45,14 @@ export type AudioHealthReason =
   | "waiting_for_audio_device"
   | "audio_session_not_activated"
   | "audio_session_lost"
+  /** Deactivated with no known cause, still inside AUDIO_SESSION_RECOVERY_MS. */
+  | "audio_session_recovering"
+  /** iOS interrupted the session (Siri, an alarm, another app's audio). */
+  | "system_interruption"
+  /** The call was put on hold through CallKit (e.g. to take a phone call). */
+  | "call_on_hold"
+  /** Twilio is re-establishing the media connection. */
+  | "reconnecting"
   | "audio_device_disabled"
   | "waiting_for_media_samples"
   | "media_flowing"
@@ -66,8 +82,22 @@ export type MediaSample = {
   sent: StreamCounters | null;
 };
 
+/** A known, legitimate reason the call's audio is paused, and since when. */
+export type AudioInterruption = {
+  kind: "system_interruption" | "call_on_hold" | "reconnecting";
+  since: number;
+};
+
 export type AudioHealthInput = {
   now: number;
+  /**
+   * A legitimate pause in progress. While it lasts, a deactivated session or
+   * stalled media reads "interrupted", not "failed" or "degraded". A system
+   * interruption is excused for SYSTEM_INTERRUPTION_LIMIT_MS only: iOS does
+   * not always say when one ends, and one that never ends must not hide a
+   * dead call. Hold and reconnecting have their own ends (the user, Twilio).
+   */
+  interruption?: AudioInterruption | null;
   /**
    * When the phone asked for call audio: the CallKit answer or start action
    * being fulfilled. Null before that.
@@ -81,8 +111,11 @@ export type AudioHealthInput = {
   audioSessionActivatedAt: number | null;
   /**
    * When an active session was deactivated, while it stays inactive; null
-   * otherwise. Callers pass it only while the call is live: deactivation as
-   * part of ending a call is teardown, not loss (see call-audio-tracker.ts).
+   * otherwise. Lost once AUDIO_SESSION_RECOVERY_MS passes without it coming
+   * back. Callers pass the later of the deactivation and the end of the last
+   * interruption, so the recovery time runs from when audio could resume.
+   * Deactivation as part of ending a call is teardown, not loss; that split
+   * is the caller's (see call-audio-tracker.ts).
    */
   audioSessionLostAt?: number | null;
   /** Whether Twilio's audio device is enabled, as last reported natively. */
@@ -152,6 +185,16 @@ export const MIN_PACKETS_IN_WINDOW = 1;
  */
 export const STALL_WINDOW_MS = 8_000;
 
+/**
+ * How long a live call's session may stay deactivated with no known cause
+ * before it counts as lost. A route change or a brief system interruption
+ * that iOS doesn't announce comes back well within this.
+ */
+export const AUDIO_SESSION_RECOVERY_MS = 3_000;
+
+/** How long a system interruption is excused (see AudioHealthInput.interruption). */
+export const SYSTEM_INTERRUPTION_LIMIT_MS = 30_000;
+
 export function classifyAudioHealth(input: AudioHealthInput): AudioHealthResult {
   const {
     now,
@@ -164,14 +207,28 @@ export function classifyAudioHealth(input: AudioHealthInput): AudioHealthResult 
     connectedAt,
     samples,
     statsUnavailableSince = null,
+    interruption = null,
   } = input;
   const unknown = { inbound: "unknown", outbound: "unknown" } as const;
+
+  const callHasAudio = audioRequestedAt !== null || connectedAt !== null;
+  if (
+    interruption &&
+    callHasAudio &&
+    (interruption.kind !== "system_interruption" ||
+      now - interruption.since < SYSTEM_INTERRUPTION_LIMIT_MS)
+  ) {
+    return { health: "interrupted", reason: interruption.kind, ...unknown };
+  }
 
   const sessionActive = sessionTracked ? audioSessionActivatedAt !== null : connectedAt !== null;
 
   if (!sessionActive) {
     // The call had audio and lost it: a real failure, not slow activation.
     if (sessionTracked && audioSessionLostAt !== null) {
+      if (now - audioSessionLostAt < AUDIO_SESSION_RECOVERY_MS) {
+        return { health: "interrupted", reason: "audio_session_recovering", ...unknown };
+      }
       return { health: "failed", reason: "audio_session_lost", ...unknown };
     }
     if (audioRequestedAt === null) {
@@ -238,6 +295,7 @@ export function classifyAudioHealth(input: AudioHealthInput): AudioHealthResult 
 const HEALTH_SEVERITY: Record<AudioHealth, number> = {
   failed: 5,
   degraded: 4,
+  interrupted: 3,
   activating: 3,
   ready: 2,
   verified: 1,
