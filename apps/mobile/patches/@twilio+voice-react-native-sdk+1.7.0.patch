@@ -39,7 +39,7 @@ index c5d95dd..beb95a4 100644
  
  - (void)pushRegistry:(PKPushRegistry *)registry
 diff --git a/node_modules/@twilio/voice-react-native-sdk/ios/TwilioVoiceReactNative+CallInvite.m b/node_modules/@twilio/voice-react-native-sdk/ios/TwilioVoiceReactNative+CallInvite.m
-index addde18..68e0a73 100644
+index addde18..958a0b8 100644
 --- a/node_modules/@twilio/voice-react-native-sdk/ios/TwilioVoiceReactNative+CallInvite.m
 +++ b/node_modules/@twilio/voice-react-native-sdk/ios/TwilioVoiceReactNative+CallInvite.m
 @@ -5,6 +5,7 @@
@@ -151,7 +151,7 @@ index addde18..68e0a73 100644
 @@ -50,6 +133,10 @@ - (void)cancelledCallInviteReceived:(TVOCancelledCallInvite *)cancelledCallInvit
      
      [self.callInviteMap removeObjectForKey:uuid];
- 
+     
 +    // PATCH (bikeops): an in-app answer of this invite may still be pending.
 +    BikeOpsSettleCallCompletion([[NSUUID alloc] initWithUUIDString:uuid], NO, @"invite_cancelled");
 +    BikeOpsReleaseCallAudioClaim([[NSUUID alloc] initWithUUIDString:uuid], @"invite_cancelled");
@@ -160,7 +160,7 @@ index addde18..68e0a73 100644
  }
  
 diff --git a/node_modules/@twilio/voice-react-native-sdk/ios/TwilioVoiceReactNative+CallKit.m b/node_modules/@twilio/voice-react-native-sdk/ios/TwilioVoiceReactNative+CallKit.m
-index adcd790..5ecb7e8 100644
+index adcd790..90e1a3b 100644
 --- a/node_modules/@twilio/voice-react-native-sdk/ios/TwilioVoiceReactNative+CallKit.m
 +++ b/node_modules/@twilio/voice-react-native-sdk/ios/TwilioVoiceReactNative+CallKit.m
 @@ -61,6 +61,12 @@ - (void)initializeCallKitWithConfiguration:(NSDictionary *)configuration {
@@ -361,7 +361,7 @@ index adcd790..5ecb7e8 100644
      }
 +    // PATCH (bikeops): an ended call no longer claims the audio session.
 +    BikeOpsReleaseCallAudioClaim(action.callUUID, @"end_action");
- 
+     
      [action fulfill];
  }
  
@@ -390,7 +390,7 @@ index adcd790..5ecb7e8 100644
      [TwilioVoiceReactNative twilioAudioDevice].enabled = NO;
      [TwilioVoiceReactNative twilioAudioDevice].block();
      
-@@ -302,6 +417,10 @@ - (void)provider:(CXProvider *)provider performAnswerCallAction:(CXAnswerCallAct
+@@ -302,9 +417,20 @@ - (void)provider:(CXProvider *)provider performAnswerCallAction:(CXAnswerCallAct
      }];
          
      [action fulfill];
@@ -401,7 +401,17 @@ index adcd790..5ecb7e8 100644
  }
  
  - (void)provider:(CXProvider *)provider performSetHeldCallAction:(CXSetHeldCallAction *)action {
-@@ -337,6 +456,7 @@ - (void)provider:(CXProvider *)provider performPlayDTMFCallAction:(CXPlayDTMFCal
++    // PATCH (bikeops): a held call's audio session is deactivated on purpose;
++    // diagnostics need to tell that apart from losing the session.
++    BikeOpsCallDiag(@"callkit_set_held_action", @{
++        @"uuid": BikeOpsOrNull(action.callUUID.UUIDString),
++        @"onHold": @(action.isOnHold),
++        @"hadCall": @(self.callMap[action.callUUID.UUIDString] != nil),
++    });
+     if (self.callMap[action.callUUID.UUIDString]) {
+         TVOCall *call = self.callMap[action.callUUID.UUIDString];
+         [call setOnHold:action.isOnHold];
+@@ -337,6 +463,7 @@ - (void)provider:(CXProvider *)provider performPlayDTMFCallAction:(CXPlayDTMFCal
  #pragma mark - TVOCallDelegate
  
  - (void)callDidStartRinging:(TVOCall *)call {
@@ -409,7 +419,7 @@ index adcd790..5ecb7e8 100644
      [self playRingback];
  
      [self sendEventWithName:kTwilioVoiceReactNativeScopeCall
-@@ -345,6 +465,11 @@ - (void)callDidStartRinging:(TVOCall *)call {
+@@ -345,6 +472,11 @@ - (void)callDidStartRinging:(TVOCall *)call {
  }
  
  - (void)callDidConnect:(TVOCall *)call {
@@ -421,7 +431,7 @@ index adcd790..5ecb7e8 100644
      self.callConnectMap[call.uuid.UUIDString] = [self getSimplifiedISO8601FormattedTimestamp:[NSDate date]];
  
      [self stopRingback];
-@@ -353,13 +478,17 @@ - (void)callDidConnect:(TVOCall *)call {
+@@ -353,13 +485,17 @@ - (void)callDidConnect:(TVOCall *)call {
                         body:@{kTwilioVoiceReactNativeVoiceEventType: kTwilioVoiceReactNativeCallEventConnected,
                                kTwilioVoiceReactNativeEventKeyCall: [self callInfo:call]}];
  
@@ -443,10 +453,10 @@ index adcd790..5ecb7e8 100644
      NSDictionary *messageBody = [NSDictionary dictionary];
      if (error) {
          messageBody = @{kTwilioVoiceReactNativeVoiceEventType: kTwilioVoiceReactNativeCallEventDisconnected,
-@@ -373,6 +502,11 @@ - (void)call:(TVOCall *)call didDisconnectWithError:(NSError *)error {
+@@ -373,6 +509,11 @@ - (void)call:(TVOCall *)call didDisconnectWithError:(NSError *)error {
      
      [self sendEventWithName:kTwilioVoiceReactNativeScopeCall body:messageBody];
- 
+     
 +    // PATCH (bikeops): a call that ends before it connected still has its
 +    // answer or dial pending; without this, accept()/connect() never settle.
 +    BikeOpsSettleCallCompletion(call.uuid, NO, @"disconnected_before_connect");
@@ -455,7 +465,7 @@ index adcd790..5ecb7e8 100644
      if (!self.userInitiatedDisconnect) {
          CXCallEndedReason reason = CXCallEndedReasonRemoteEnded;
          if (error) {
-@@ -386,16 +520,20 @@ - (void)call:(TVOCall *)call didDisconnectWithError:(NSError *)error {
+@@ -386,16 +527,20 @@ - (void)call:(TVOCall *)call didDisconnectWithError:(NSError *)error {
  }
  
  - (void)call:(TVOCall *)call didFailToConnectWithError:(NSError *)error {
@@ -480,7 +490,7 @@ index adcd790..5ecb7e8 100644
      [self.callKitProvider reportCallWithUUID:call.uuid endedAtDate:[NSDate date] reason:CXCallEndedReasonFailed];
      
      [self callDisconnected:call];
-@@ -419,6 +557,11 @@ - (void)callDisconnected:(TVOCall *)call {
+@@ -419,6 +564,11 @@ - (void)callDisconnected:(TVOCall *)call {
  }
  
  - (void)call:(TVOCall *)call isReconnectingWithError:(NSError *)error {
@@ -492,7 +502,7 @@ index adcd790..5ecb7e8 100644
      [self sendEventWithName:kTwilioVoiceReactNativeScopeCall
                         body:@{kTwilioVoiceReactNativeVoiceEventType: kTwilioVoiceReactNativeCallEventReconnecting,
                                kTwilioVoiceReactNativeEventKeyCall: [self callInfo:call],
-@@ -427,6 +570,7 @@ - (void)call:(TVOCall *)call isReconnectingWithError:(NSError *)error {
+@@ -427,6 +577,7 @@ - (void)call:(TVOCall *)call isReconnectingWithError:(NSError *)error {
  }
  
  - (void)callDidReconnect:(TVOCall *)call {
