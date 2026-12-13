@@ -1922,7 +1922,8 @@ export async function sendMissedBookingConfirmationEmails(
 }
 
 export interface JobServiceForInvoice {
-  service?: { name: string } | null;
+  /** description: the service's "what's included" text, one item per line. */
+  service?: { name: string; description?: string | null } | null;
   customServiceName?: string | null;
   quantity: number;
   unitPrice: string | number | { toString(): string };
@@ -1972,6 +1973,27 @@ function buildDiscountAndTaxRowsHtml(totals: JobTotals, discountReason?: string 
   ].join("");
 }
 
+/**
+ * The service's "what's included" list, as shown under the service on the
+ * customer status page. Lines may start with "-", "•" or "*"; a single line
+ * is shown as plain text. Always open: email apps don't support dropdowns.
+ */
+function buildServiceDescriptionHtml(description: string | null | undefined): string {
+  const lines = (description ?? "")
+    .split("\n")
+    .map((l) => l.replace(/^[\s]*[-•*]\s+/, "").trim())
+    .filter(Boolean);
+  if (lines.length === 0) return "";
+  const style = "margin:6px 0 0;font-size:14px;line-height:1.5;color:#64748b;font-weight:400";
+  if (lines.length === 1) {
+    return `<div class="email-muted" style="${style}">${escapeHtml(lines[0])}</div>`;
+  }
+  const items = lines
+    .map((line) => `<li style="margin:0 0 2px">${escapeHtml(line)}</li>`)
+    .join("");
+  return `<ul class="email-muted" style="${style};padding-left:18px">${items}</ul>`;
+}
+
 function buildInvoiceInnerHtml(
   job: JobForPricedInvoice,
   totals: JobTotals,
@@ -1996,10 +2018,10 @@ function buildInvoiceInnerHtml(
     const lineTotal = unitPrice * (js.quantity || 1);
     return `
       <tr class="email-table-row${i % 2 === 1 ? " email-table-row-alt" : ""}">
-        <td class="email-table-value" style="padding: 14px 18px; border-bottom: 1px solid #e2e8f0; color: #334155; font-size: 16px;">${escapeHtml(js.service?.name ?? js.customServiceName ?? "Service")}</td>
-        <td class="email-table-label" style="padding: 14px 18px; border-bottom: 1px solid #e2e8f0; color: #64748b; text-align: center; font-size: 16px;">${js.quantity}</td>
-        <td class="email-table-label" style="padding: 14px 18px; border-bottom: 1px solid #e2e8f0; color: #64748b; text-align: right; font-size: 16px;">${formatPrice(unitPrice)}</td>
-        <td class="email-table-value" style="padding: 14px 18px; border-bottom: 1px solid #e2e8f0; color: #0f172a; font-weight: 600; text-align: right; font-size: 16px;">${formatPrice(lineTotal)}</td>
+        <td class="email-table-value" style="padding: 14px 18px; border-bottom: 1px solid #e2e8f0; color: #334155; font-size: 16px; vertical-align: top;">${escapeHtml(js.service?.name ?? js.customServiceName ?? "Service")}${buildServiceDescriptionHtml(js.service?.description)}</td>
+        <td class="email-table-label" style="padding: 14px 18px; border-bottom: 1px solid #e2e8f0; color: #64748b; text-align: center; font-size: 16px; vertical-align: top;">${js.quantity}</td>
+        <td class="email-table-label" style="padding: 14px 18px; border-bottom: 1px solid #e2e8f0; color: #64748b; text-align: right; font-size: 16px; vertical-align: top;">${formatPrice(unitPrice)}</td>
+        <td class="email-table-value" style="padding: 14px 18px; border-bottom: 1px solid #e2e8f0; color: #0f172a; font-weight: 600; text-align: right; font-size: 16px; vertical-align: top;">${formatPrice(lineTotal)}</td>
       </tr>
     `;
   }).join("");

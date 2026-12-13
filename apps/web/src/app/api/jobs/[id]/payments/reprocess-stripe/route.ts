@@ -214,7 +214,9 @@ export async function POST(
         : { firstName: "", lastName: null, email: recipientEmail },
       ...pickJobPricing(job),
       jobServices: job.jobServices.map((js) => ({
-        service: js.service ? { name: js.service.name } : null,
+        service: js.service
+          ? { name: js.service.name, description: js.service.description }
+          : null,
         customServiceName: js.customServiceName,
         quantity: js.quantity,
         unitPrice: Number(js.unitPrice),
