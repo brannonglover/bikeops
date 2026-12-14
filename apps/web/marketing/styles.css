@@ -2388,6 +2388,12 @@ footer nav a:hover {
   color: #fff;
 }
 
+/* A web-app window on the same backdrop as phone screenshots, shown larger. */
+.blog-phone-screenshot.blog-app-screenshot img {
+  width: min(480px, 100%);
+  max-width: 480px;
+}
+
 .blog-content table {
   display: block;
   width: 100%;
