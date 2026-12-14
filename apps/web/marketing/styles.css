@@ -2255,6 +2255,25 @@ footer nav a:hover {
     0 4px 12px rgba(16, 32, 51, 0.08);
 }
 
+/* The opening image sits flush with the top of the article card. */
+.blog-content > figure:first-child {
+  margin-top: calc(-1 * var(--blog-content-pad));
+}
+
+.blog-content > .blog-desktop-screenshot:first-child img {
+  border: 0;
+  border-radius: 17px 17px 0 0;
+  box-shadow: none;
+}
+
+.blog-content > .blog-phone-screenshot:first-child {
+  width: calc(100% + 2 * var(--blog-content-pad));
+  margin-right: calc(-1 * var(--blog-content-pad));
+  margin-left: calc(-1 * var(--blog-content-pad));
+  border: 0;
+  border-radius: 17px 17px 0 0;
+}
+
 .blog-content table {
   display: block;
   width: 100%;
