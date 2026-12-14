@@ -38,9 +38,15 @@
   </url>
   <url>
     <loc>https://bikeops.co/blog</loc>
-    <lastmod>2026-07-28</lastmod>
+    <lastmod>2026-12-14</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://bikeops.co/blog/estimates-customers-approve-from-their-phone</loc>
+    <lastmod>2026-12-14</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
   </url>
   <url>
     <loc>https://bikeops.co/blog/the-2026-bike-shop-tap-to-pay-mobile-invoices</loc>
@@ -68,7 +74,7 @@
   </url>
   <url>
     <loc>https://bikeops.co/blog/identify-every-bike-in-your-shop</loc>
-    <lastmod>2026-07-01</lastmod>
+    <lastmod>2026-12-14</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
