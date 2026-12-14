@@ -125,8 +125,21 @@
       </div>
 
       <article class="blog-content">
-        <figure class="blog-phone-screenshot">
-          <img src="/screenshots/blog/estimate-approval.png" alt="A Bike Ops estimate on the customer's tracking page, with four lines approved, bar tape declined, and a button to send an approval for $164.00">
+        <figure class="blog-carousel" aria-roledescription="carousel" aria-label="An estimate in Bike Ops, from the customer's side and the shop's side">
+          <div class="blog-carousel-track">
+            <div class="blog-carousel-slide" role="group" aria-roledescription="slide" aria-label="1 of 2: Customer's phone">
+              <img src="/screenshots/blog/estimate-approval.png" alt="A Bike Ops estimate on the customer's tracking page, with four lines approved, bar tape declined, and a button to send an approval for $164.00">
+            </div>
+            <div class="blog-carousel-slide" role="group" aria-roledescription="slide" aria-label="2 of 2: Shop's web app">
+              <img src="/screenshots/blog/estimate-staff-tab.png" alt="The Estimate tab on a job in the Bike Ops web app, with the service picker for a new estimate and the customer's answer: four lines approved, bar tape declined, and their note">
+            </div>
+          </div>
+          <button type="button" class="blog-carousel-arrow blog-carousel-prev" aria-label="Previous image">&#8249;</button>
+          <button type="button" class="blog-carousel-arrow blog-carousel-next" aria-label="Next image">&#8250;</button>
+          <div class="blog-carousel-tabs">
+            <button type="button" aria-pressed="true">Customer&apos;s phone</button>
+            <button type="button" aria-pressed="false">Shop&apos;s web app</button>
+          </div>
         </figure>
         <p>A tune-up comes in. On the stand, your mechanic finds a stretched chain, a cassette that won&apos;t survive a new one, and rear brake pads worn to the metal. None of that was on the work order.</p>
         <p>So the bike comes off the stand and the phone comes out. Voicemail. A text that gets &quot;how much?&quot; back an hour later. Another call to explain why the cassette matters. By the time the customer says yes, the bike has sat for most of a day and the mechanic has started on something else.</p>
@@ -197,5 +210,31 @@
         </div>
       </nav>
     </footer>
+    <script>
+      document.querySelectorAll(".blog-carousel").forEach(function (carousel) {
+        var track = carousel.querySelector(".blog-carousel-track");
+        var slides = track.children;
+        var tabs = carousel.querySelectorAll(".blog-carousel-tabs button");
+        function current() {
+          return Math.round(track.scrollLeft / track.clientWidth);
+        }
+        function go(i) {
+          i = (i + slides.length) % slides.length;
+          track.scrollTo({ left: i * track.clientWidth });
+        }
+        function mark() {
+          var i = current();
+          tabs.forEach(function (tab, n) {
+            tab.setAttribute("aria-pressed", n === i ? "true" : "false");
+          });
+        }
+        tabs.forEach(function (tab, n) {
+          tab.addEventListener("click", function () { go(n); });
+        });
+        carousel.querySelector(".blog-carousel-prev").addEventListener("click", function () { go(current() - 1); });
+        carousel.querySelector(".blog-carousel-next").addEventListener("click", function () { go(current() + 1); });
+        track.addEventListener("scroll", function () { window.requestAnimationFrame(mark); }, { passive: true });
+      });
+    </script>
   </body>
 </html>

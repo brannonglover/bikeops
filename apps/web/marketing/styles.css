@@ -2274,6 +2274,120 @@ footer nav a:hover {
   border-radius: 17px 17px 0 0;
 }
 
+/* Image carousel: swipe or scroll-snap on touch, arrows and labeled tabs elsewhere. */
+.blog-carousel {
+  position: relative;
+  margin: 0.75rem 0 1.25rem;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid rgba(214, 226, 239, 0.9);
+  border-radius: 16px;
+  background:
+    linear-gradient(135deg, var(--sky) 0%, #f4f8fc 48%, var(--mint) 100%),
+    linear-gradient(90deg, rgba(54, 119, 212, 0.06), rgba(22, 134, 95, 0.08));
+}
+
+.blog-content > .blog-carousel:first-child {
+  width: calc(100% + 2 * var(--blog-content-pad));
+  margin-right: calc(-1 * var(--blog-content-pad));
+  margin-left: calc(-1 * var(--blog-content-pad));
+  border: 0;
+  border-radius: 17px 17px 0 0;
+}
+
+.blog-carousel-track {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+}
+
+.blog-carousel-track::-webkit-scrollbar {
+  display: none;
+}
+
+.blog-carousel-slide {
+  flex: 0 0 100%;
+  box-sizing: border-box;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: clamp(28px, 5vw, 48px) clamp(52px, 8vw, 72px) 14px;
+  scroll-snap-align: center;
+}
+
+.blog-carousel-slide img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 560px;
+  margin: 0;
+  border: 1px solid rgba(214, 226, 239, 0.95);
+  border-radius: 14px;
+  box-shadow:
+    0 16px 40px rgba(16, 32, 51, 0.14),
+    0 4px 12px rgba(16, 32, 51, 0.08);
+}
+
+.blog-carousel-arrow {
+  position: absolute;
+  top: calc(50% - 24px);
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 4px 12px rgba(16, 32, 51, 0.1);
+  color: var(--ink);
+  font-size: 1.4rem;
+  line-height: 1;
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+
+.blog-carousel-arrow:hover {
+  background: #fff;
+}
+
+.blog-carousel-prev {
+  left: clamp(8px, 2vw, 16px);
+}
+
+.blog-carousel-next {
+  right: clamp(8px, 2vw, 16px);
+}
+
+.blog-carousel-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  padding: 6px 16px 22px;
+}
+
+.blog-carousel-tabs button {
+  padding: 0.45rem 0.95rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.75);
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.blog-carousel-tabs button[aria-pressed="true"] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #fff;
+}
+
 .blog-content table {
   display: block;
   width: 100%;
