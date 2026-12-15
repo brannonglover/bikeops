@@ -8,6 +8,7 @@ import { CatalogPageSkeleton } from "@/components/ui/Skeleton";
 import { CatalogChips } from "@/components/ui/CatalogChips";
 import { matchesCatalogChip } from "@/lib/catalog-chips";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { useIsMobileBoard } from "@/hooks/useIsMobileBoard";
 
 interface Service {
   id: string;
@@ -51,6 +52,9 @@ export default function ServicesPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedChip, setSelectedChip] = useState<string | null>(null);
   const [actionsOpen, setActionsOpen] = useState(false);
+  /** Phones: services open in a bottom sheet, like the native app. */
+  const [sheet, setSheet] = useState<"new" | "edit" | null>(null);
+  const isMobile = useIsMobileBoard();
   const actionsRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -355,20 +359,20 @@ export default function ServicesPage() {
   return (
     <div className="w-full min-w-0">
       {confirmDialog}
-      <h1 className="text-2xl font-bold text-blue-900 mb-2">Services</h1>
-      <p className="text-slate-600 mb-6">
+      <h1 className="hidden md:block text-2xl font-bold text-blue-900 mb-2">Services</h1>
+      <p className="hidden md:block text-slate-600 mb-6">
         Add and manage services you offer. These can be attached to jobs when creating or editing them.{" "}
         <span className="text-slate-500">
           Import from CSV or Excel. Map your spreadsheet columns to name, description (optional), and price.
         </span>
       </p>
 
-      <div className="flex flex-wrap gap-3 mb-6 items-center">
+      <div className="flex flex-wrap gap-3 mb-4 md:mb-6 items-center">
         {!showAddForm ? (
           <>
             <button
-              onClick={() => setShowAddForm(true)}
-              className="px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition-colors font-medium"
+              onClick={() => (isMobile ? setSheet("new") : setShowAddForm(true))}
+              className="w-full md:w-auto px-4 py-2.5 md:py-2 bg-amber-500 hover:bg-amber-600 md:bg-emerald-600 md:hover:bg-emerald-700 text-white rounded-lg transition-colors font-semibold md:font-medium touch-manipulation"
             >
               + Add Service
             </button>
@@ -377,9 +381,10 @@ export default function ServicesPage() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search by name or description..."
-              className="w-48 sm:w-56 px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none"
+              className="w-full md:w-56 px-3 py-2.5 md:py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 outline-none"
             />
-            <div className="ml-auto relative" ref={actionsRef}>
+            {/* Import / export are desk tasks; the native app has no equivalent. */}
+            <div className="hidden md:block ml-auto relative" ref={actionsRef}>
               <button
                 type="button"
                 onClick={() => setActionsOpen((o) => !o)}
@@ -674,9 +679,9 @@ export default function ServicesPage() {
 
       <CatalogChips texts={chipTexts} selected={selectedChip} onSelect={setSelectedChip} />
 
-      <div className="space-y-4">
+      <div className="max-md:overflow-hidden max-md:rounded-xl max-md:border max-md:border-surface-border max-md:bg-surface max-md:divide-y max-md:divide-surface-border-subtle md:space-y-4">
         {visibleServices.length === 0 && !showAddForm ? (
-          <p className="text-slate-500 py-8">
+          <p className="text-slate-500 py-8 max-md:px-4">
             {services.length > 0
               ? "No services match this filter."
               : searchQuery
@@ -685,10 +690,39 @@ export default function ServicesPage() {
           </p>
         ) : (
           visibleServices.map((s) => (
-            <div
-              key={s.id}
-              className="border border-slate-200 rounded-lg p-4 shadow-sm bg-white"
+            <div key={s.id}>
+            {/* Phone row, like the native app: tap to open the service. */}
+            <button
+              type="button"
+              onClick={() => {
+                startEdit(s);
+                setSheet("edit");
+              }}
+              className="md:hidden flex w-full items-center gap-3 px-4 py-3.5 text-left active:bg-subtle-bg touch-manipulation"
             >
+              <span className="min-w-0 flex-1">
+                <span className="flex min-w-0 items-center gap-2">
+                  <span className="truncate font-semibold text-text-heading">{s.name}</span>
+                  {s.isHidden && (
+                    <span className="flex-shrink-0 rounded bg-amber-50 px-1.5 py-0.5 text-xs font-medium text-amber-700 border border-amber-200">
+                      Hidden
+                    </span>
+                  )}
+                  {s.isSystem && (
+                    <span className="flex-shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-medium text-slate-600">
+                      Auto
+                    </span>
+                  )}
+                </span>
+                {firstDescriptionLine(s.description) && (
+                  <span className="mt-0.5 block truncate text-sm text-text-secondary">
+                    {firstDescriptionLine(s.description)}
+                  </span>
+                )}
+              </span>
+              <Price amount={Number(s.price)} variant="inline" className="flex-shrink-0" />
+            </button>
+            <div className="hidden md:block border border-slate-200 rounded-lg p-4 shadow-sm bg-white">
               <div className="flex items-start justify-between gap-4">
                 {editing !== s.id ? (
                   <>
@@ -813,8 +847,172 @@ export default function ServicesPage() {
                 )}
               </div>
             </div>
+            </div>
           ))
         )}
+      </div>
+
+      {sheet && (
+        <ServiceSheet
+          mode={sheet}
+          name={sheet === "new" ? newName : editName}
+          description={sheet === "new" ? newDescription : editDescription}
+          price={sheet === "new" ? newPrice : editPrice}
+          onNameChange={sheet === "new" ? setNewName : setEditName}
+          onDescriptionChange={sheet === "new" ? setNewDescription : setEditDescription}
+          onPriceChange={sheet === "new" ? setNewPrice : setEditPrice}
+          service={sheet === "edit" ? services.find((x) => x.id === editing) : undefined}
+          onSave={() => {
+            if (sheet === "new") handleAdd();
+            else saveEdit();
+            setSheet(null);
+          }}
+          onClose={() => {
+            if (sheet === "new") {
+              setNewName("");
+              setNewDescription("");
+              setNewPrice("");
+            } else {
+              cancelEdit();
+            }
+            setSheet(null);
+          }}
+          onToggleHidden={(svc) => handleToggleHidden(svc.id, !!svc.isHidden)}
+          onDelete={(svc) => {
+            cancelEdit();
+            setSheet(null);
+            handleDelete(svc.id, svc.name);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function firstDescriptionLine(description: string | null): string {
+  const line = (description ?? "").split(/\r?\n/).find((l) => l.trim()) ?? "";
+  return line.trim().replace(/^[-•*]\s*/, "");
+}
+
+/** Bottom sheet for adding or editing a service on phones. */
+function ServiceSheet({
+  mode,
+  name,
+  description,
+  price,
+  onNameChange,
+  onDescriptionChange,
+  onPriceChange,
+  service,
+  onSave,
+  onClose,
+  onToggleHidden,
+  onDelete,
+}: {
+  mode: "new" | "edit";
+  name: string;
+  description: string;
+  price: string;
+  onNameChange: (v: string) => void;
+  onDescriptionChange: (v: string) => void;
+  onPriceChange: (v: string) => void;
+  service?: Service;
+  onSave: () => void;
+  onClose: () => void;
+  onToggleHidden: (s: Service) => void;
+  onDelete: (s: Service) => void;
+}) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    document.addEventListener("keydown", onKey);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [onClose]);
+
+  const fieldClass =
+    "w-full rounded-lg border border-input-border bg-input-bg px-3.5 py-2.5 text-base text-foreground focus:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500/20";
+
+  return (
+    <div className="fixed inset-0 z-[60] flex flex-col justify-end md:hidden" role="dialog" aria-modal="true" aria-labelledby="service-sheet-title">
+      <button type="button" aria-label="Close" className="absolute inset-0 bg-black/40" onClick={onClose} />
+      <div className="relative max-h-[90dvh] overflow-y-auto overscroll-contain rounded-t-2xl bg-surface pb-[calc(1rem+env(safe-area-inset-bottom,0px))] shadow-float">
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-surface-border bg-surface px-4 py-3">
+          <h2 id="service-sheet-title" className="text-lg font-bold text-text-heading">
+            {mode === "new" ? "New service" : "Edit service"}
+          </h2>
+          <button type="button" onClick={onClose} aria-label="Close" className="-mr-2 rounded-lg p-2 text-text-tertiary active:bg-subtle-bg">
+            <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <div className="space-y-4 px-4 pt-4">
+          <label className="block">
+            <span className="mb-1 block text-sm font-medium text-text-secondary">Name</span>
+            <input
+              value={name}
+              onChange={(e) => onNameChange(e.target.value)}
+              placeholder="e.g. Full Service"
+              className={fieldClass}
+            />
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-sm font-medium text-text-secondary">What&apos;s included</span>
+            <textarea
+              value={description}
+              onChange={(e) => onDescriptionChange(e.target.value)}
+              rows={4}
+              placeholder="One item per line"
+              className={fieldClass}
+            />
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-sm font-medium text-text-secondary">Price ($)</span>
+            <input
+              type="number"
+              inputMode="decimal"
+              step="0.01"
+              min="0"
+              value={price}
+              onChange={(e) => onPriceChange(e.target.value)}
+              placeholder="0.00"
+              className={fieldClass}
+            />
+          </label>
+
+          <button
+            type="button"
+            onClick={onSave}
+            disabled={!name.trim()}
+            className="w-full rounded-lg bg-amber-500 py-3 font-semibold text-white active:bg-amber-600 disabled:opacity-50 touch-manipulation"
+          >
+            {mode === "new" ? "Add service" : "Save"}
+          </button>
+
+          {mode === "edit" && service && !service.isSystem && (
+            <div className="flex gap-3 border-t border-surface-border-subtle pt-4">
+              <button
+                type="button"
+                onClick={() => onToggleHidden(service)}
+                className="flex-1 rounded-lg border border-surface-border py-2.5 text-sm font-semibold text-text-secondary active:bg-subtle-bg touch-manipulation"
+              >
+                {service.isHidden ? "Show to customers" : "Hide from customers"}
+              </button>
+              <button
+                type="button"
+                onClick={() => onDelete(service)}
+                className="flex-1 rounded-lg border border-red-200 bg-red-50 py-2.5 text-sm font-semibold text-red-700 active:bg-red-100 touch-manipulation dark:border-red-900/50 dark:bg-red-900/20 dark:text-red-300"
+              >
+                Delete
+              </button>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
