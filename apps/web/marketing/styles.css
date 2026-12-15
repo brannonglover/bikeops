@@ -404,20 +404,24 @@ p {
   padding: clamp(54px, 8vw, 94px) 0;
 }
 
+/* Same column as the sections below, so the left edges line up; the text
+   itself stays at a readable width. */
 .tour-hero {
-  width: min(760px, calc(100% - 40px));
+  width: min(1120px, calc(100% - 40px));
   margin: 0 auto;
   padding: clamp(48px, 7vw, 88px) 0 clamp(28px, 4vw, 40px);
 }
 
 .tour-hero h1 {
+  max-width: 820px;
   margin: 0 0 16px;
   font-size: clamp(2.2rem, 4.5vw, 3.6rem);
   line-height: 1.05;
   letter-spacing: -0.02em;
 }
 
-.tour-hero > p:not(.eyebrow) {
+.tour-hero-copy > p:not(.eyebrow) {
+  max-width: 760px;
   margin: 0 0 24px;
   color: var(--muted);
   font-size: clamp(1.08rem, 2vw, 1.25rem);
@@ -3676,5 +3680,292 @@ footer nav a:hover {
 
   .hd-captions p {
     right: 0;
+  }
+}
+
+/* ---------- Tour: the staff app on a phone ---------- */
+.hd-dot-sky { background: #0ea5e9; }
+
+.tour-phones {
+  --phone-w: 17.5em;
+  display: grid;
+  gap: clamp(20px, 3vw, 40px);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  justify-items: center;
+  width: min(1100px, 100%);
+  margin: 0 auto;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.tour-phones figure {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 22px;
+  margin: 0;
+}
+
+.tour-phones .hd-phone {
+  position: relative;
+  right: auto;
+  bottom: auto;
+  max-width: 100%;
+  aspect-ratio: 9 / 18;
+}
+
+.tour-phones .hp-screen {
+  font-size: 0.84em;
+}
+
+.tour-phones b,
+.tour-phones small {
+  display: block;
+}
+
+.tour-phones small {
+  color: var(--muted);
+  font-size: 0.9em;
+}
+
+.tour-phones figcaption {
+  max-width: 19rem;
+  color: var(--muted);
+  font-size: 0.98rem;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.tour-phones figcaption strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--ink);
+  font-size: 1.05rem;
+}
+
+.hp-head-collapsed .hp-chev {
+  transform: rotate(-90deg);
+}
+
+.hp-add {
+  display: block;
+  margin: 0.9em 0 0.6em;
+  border-radius: 0.8em;
+  background: #f59e0b;
+  color: #ffffff;
+  padding: 0.7em;
+  font-weight: 700;
+  text-align: center;
+}
+
+.hp-add-indigo {
+  background: #4f46e5;
+}
+
+.hp-search {
+  display: block;
+  margin-bottom: 0.8em;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.8em;
+  background: #ffffff;
+  color: #94a3b8;
+  padding: 0.6em 0.8em;
+}
+
+.hp-rows {
+  overflow: hidden;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.9em;
+  background: #ffffff;
+}
+
+.hp-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  padding: 0.7em 0.85em;
+}
+
+.hp-row + .hp-row {
+  border-top: 1px solid #eef2f6;
+}
+
+.hp-row > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.hp-row b,
+.hp-row small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hp-link {
+  color: #4f46e5;
+}
+
+.hp-link + .hp-link {
+  margin-left: 0.5em;
+}
+
+.hp-tag {
+  margin-left: 0.4em;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #64748b;
+  padding: 0.05em 0.5em;
+  font-size: 0.78em;
+  font-weight: 700;
+  vertical-align: 0.1em;
+}
+
+.hp-price {
+  flex: 0 0 auto;
+  font-weight: 700;
+}
+
+/* On narrower screens, swipe through the phones. */
+@media (max-width: 900px) {
+  .tour-phones {
+    --phone-w: 16.5em;
+    display: flex;
+    overflow-x: auto;
+    justify-content: flex-start;
+    width: auto;
+    margin: 0 -20px;
+    padding: 4px 20px 20px;
+    scroll-padding: 0 20px;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+
+  .tour-phones::-webkit-scrollbar {
+    display: none;
+  }
+
+  .tour-phones figure {
+    flex: 0 0 auto;
+    width: calc(var(--phone-w) + 2em);
+    scroll-snap-align: start;
+  }
+}
+
+/* ---------- Tour intro: shop photo on the right ---------- */
+@media (min-width: 961px) {
+  .tour-hero {
+    display: grid;
+    align-items: center;
+    gap: clamp(32px, 5vw, 72px);
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  }
+}
+
+.tour-hero-art {
+  position: relative;
+  margin: 0;
+  padding: 0 0 28px 36px;
+  animation: hero-copy-rise 900ms 120ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tour-hero-photo {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 520px;
+  aspect-ratio: 4 / 5;
+  border-radius: 22px;
+  object-fit: cover;
+  object-position: 50% 30%;
+  box-shadow: 0 30px 80px rgba(16, 32, 51, 0.2), 0 2px 6px rgba(16, 32, 51, 0.08);
+}
+
+.tour-hero-ring {
+  position: absolute;
+  z-index: 0;
+  top: -44px;
+  right: -16px;
+  width: 170px;
+  pointer-events: none;
+}
+
+/* A job card from the board, floating over the photo */
+.tour-hero-job {
+  position: absolute;
+  z-index: 2;
+  bottom: 0;
+  left: 0;
+  display: grid;
+  gap: 3px;
+  width: min(250px, 70%);
+  border: 1px solid rgba(0, 0, 0, 0.05);
+  border-radius: 14px;
+  background: #ffffff;
+  padding: 12px 14px;
+  color: var(--ink);
+  font-size: 0.9rem;
+  line-height: 1.35;
+  box-shadow: 0 18px 40px rgba(16, 32, 51, 0.18);
+}
+
+.tour-hero-job b,
+.tour-hero-job small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tour-hero-job small {
+  color: var(--muted);
+  font-size: 0.88em;
+}
+
+.tour-hero-job-stage {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #475569;
+  font-size: 0.72em;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.tour-hero-job-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 4px;
+  color: #475569;
+  font-size: 0.82em;
+  font-weight: 600;
+}
+
+/* Narrow screens: the photo sits under the intro as a wide crop. */
+@media (max-width: 960px) {
+  .tour-hero-art {
+    margin-top: 32px;
+    padding: 0 0 24px;
+  }
+
+  .tour-hero-photo {
+    aspect-ratio: 16 / 10;
+    max-height: 360px;
+    border-radius: 18px;
+    object-position: 50% 15%;
+  }
+
+  .tour-hero-ring {
+    display: none;
+  }
+
+  .tour-hero-job {
+    left: 14px;
   }
 }
