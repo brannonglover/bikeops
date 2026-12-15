@@ -1465,7 +1465,7 @@ function ChatPageContent() {
                   )}
                   {selectedConv?.customer.phone && (
                     <p
-                      className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                      className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[0.6875rem] font-semibold ${
                         selectedConv.customer.smsConsent
                           ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
                           : "bg-slate-100 text-slate-600 border border-slate-200"
@@ -1605,7 +1605,7 @@ function ChatPageContent() {
                             msg.sender === "STAFF"
                               ? "bg-emerald-600 text-white rounded-br-md"
                               : isSystem
-                                ? "border border-slate-200 bg-slate-50 text-slate-700 rounded-bl-md font-mono text-[13px]"
+                                ? "border border-slate-200 bg-slate-50 text-slate-700 rounded-bl-md font-mono text-[0.8125rem]"
                                 : "bg-slate-100 text-slate-900 rounded-bl-md"
                           }
                           metaClassName={msg.sender === "STAFF" ? "text-emerald-200" : "text-slate-500"}

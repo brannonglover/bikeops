@@ -199,7 +199,7 @@ function JobDeliveryTypeControl({
         )}
       </select>
       {error && (
-        <p className="text-[10px] text-red-600 mt-0.5 max-w-[140px] leading-tight">{error}</p>
+        <p className="text-[0.625rem] text-red-600 mt-0.5 max-w-[140px] leading-tight">{error}</p>
       )}
     </div>
   );
@@ -280,14 +280,14 @@ export function JobCardContent({
       <div className="relative min-w-0">
           <div className="mb-2 flex items-start justify-between gap-2">
             <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-              <span className="text-[10px] font-semibold tabular-nums text-slate-400 dark:text-slate-500">
+              <span className="text-[0.625rem] font-semibold tabular-nums text-slate-400 dark:text-slate-500">
                 {jobCardRef(job)}
               </span>
               <JobDeliveryTypeControl job={job} onJobUpdated={onJobUpdated} />
             </div>
             {job.customer && (
               <span
-                className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-slate-100 text-[10px] font-bold text-slate-600 dark:bg-slate-700 dark:text-slate-200"
+                className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-slate-100 text-[0.625rem] font-bold text-slate-600 dark:bg-slate-700 dark:text-slate-200"
                 aria-hidden
               >
                 {customerInitials(job)}
@@ -299,7 +299,7 @@ export function JobCardContent({
             <JobCardBikeImage url={bikeImageUrl} />
             <div className="min-w-0 flex-1">
               <div className="flex min-w-0 items-center gap-2">
-                <h3 className="min-w-0 flex-1 truncate text-[15px] font-semibold leading-snug text-slate-900 dark:text-white">
+                <h3 className="min-w-0 flex-1 truncate text-[0.9375rem] font-semibold leading-snug text-slate-900 dark:text-white">
                   {bikeTitle}
                 </h3>
                 {job.paymentStatus === "PAID" ? (
@@ -336,7 +336,7 @@ export function JobCardContent({
         );
         if (job.stage !== "WAITING_ON_PARTS" && !hasWaitingBike) return null;
         return (
-          <p className="flex items-center gap-1 text-[11px] font-semibold text-red-700 mt-0.5">
+          <p className="flex items-center gap-1 text-[0.6875rem] font-semibold text-red-700 mt-0.5">
             <svg className="w-3 h-3 flex-shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden>
               <path
                 fillRule="evenodd"
@@ -354,7 +354,7 @@ export function JobCardContent({
         const dp = getDisplayPartsForJobBikeRow(job, activeBike);
         const bikeName = dp.nickname?.trim() || [dp.make, dp.model].filter(Boolean).join(" ");
         return (
-          <p className="flex items-center gap-1 text-[11px] font-semibold text-amber-700 mt-0.5">
+          <p className="flex items-center gap-1 text-[0.6875rem] font-semibold text-amber-700 mt-0.5">
             <span className="relative flex h-2 w-2 flex-shrink-0">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-500 opacity-75" />
               <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500" />
@@ -372,7 +372,7 @@ export function JobCardContent({
           onPointerDown={(e) => e.stopPropagation()}
           onKeyDown={(e) => e.stopPropagation()}
           aria-label="Open chat — customer waiting for reply"
-          className="relative z-10 flex items-center gap-1 text-[11px] font-semibold text-emerald-700 mt-0.5 hover:text-emerald-800 hover:underline touch-manipulation pointer-events-auto w-fit"
+          className="relative z-10 flex items-center gap-1 text-[0.6875rem] font-semibold text-emerald-700 mt-0.5 hover:text-emerald-800 hover:underline touch-manipulation pointer-events-auto w-fit"
         >
           <span className="relative flex h-2 w-2 flex-shrink-0" aria-hidden>
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-500 opacity-75" />
@@ -498,7 +498,7 @@ export function JobCardContent({
         >
           <label
             htmlFor={`job-stage-${job.id}`}
-            className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1.5"
+            className="block text-[0.6875rem] font-semibold uppercase tracking-wide text-slate-500 mb-1.5"
           >
             Status
           </label>
@@ -537,7 +537,7 @@ export function JobCardContent({
               </span>
               <span
                 id={`job-notify-hint-${job.id}`}
-                className="block text-[11px] text-slate-500 mt-0.5 leading-snug"
+                className="block text-[0.6875rem] text-slate-500 mt-0.5 leading-snug"
               >
                 Uncheck to skip email and SMS when you move or accept this job from the board.
               </span>
@@ -615,26 +615,26 @@ export function CompactJobCard({
     >
       <div className="flex min-w-0 items-center gap-1.5">
         <BikeIcon className="h-4 w-4 flex-shrink-0 text-text-muted" />
-        <h3 className="min-w-0 flex-1 truncate text-sm font-semibold text-text-heading">
+        <h3 className="min-w-0 flex-1 truncate text-base font-semibold text-text-heading">
           {getJobCardBikeTitle(job)}
         </h3>
         {job.paymentStatus === "PAID" ? (
-          <span className="flex-shrink-0 rounded-md bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300">
+          <span className="flex-shrink-0 rounded-md bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300">
             Paid
           </span>
         ) : job.paymentStatus === "PENDING" ? (
-          <span className="flex-shrink-0 rounded-md bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
+          <span className="flex-shrink-0 rounded-md bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
             Part paid
           </span>
         ) : null}
       </div>
 
       {customerName && (
-        <p className="truncate text-xs text-text-tertiary">{customerName}</p>
+        <p className="truncate text-sm text-text-tertiary">{customerName}</p>
       )}
 
       {(isWaitingOnParts || activeBikeName || hasPendingChat) && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-semibold">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-semibold">
           {isWaitingOnParts && <span className="text-red-700 dark:text-red-400">Waiting on parts</span>}
           {activeBikeName && (
             <span className="truncate text-amber-700 dark:text-amber-400">Working on {activeBikeName}</span>
@@ -653,7 +653,7 @@ export function CompactJobCard({
       )}
 
       {(bikeCount > 1 || serviceSummary) && (
-        <p className="truncate text-xs text-text-secondary">
+        <p className="truncate text-sm text-text-secondary">
           {bikeCount > 1 ? `${bikeCount} bikes` : null}
           {bikeCount > 1 && serviceSummary ? " · " : null}
           {serviceSummary}
@@ -661,7 +661,7 @@ export function CompactJobCard({
       )}
 
       <div className="flex min-w-0 items-center gap-2">
-        <p className="min-w-0 flex-1 truncate text-[11px] text-text-muted">
+        <p className="min-w-0 flex-1 truncate text-xs text-text-muted">
           {job.dropOffDate && (
             <>
               {isCollection ? "Collection" : "Drop-off"}: {formatDate(job.dropOffDate)}
@@ -680,7 +680,7 @@ export function CompactJobCard({
             <select
               value={job.stage}
               onChange={(e) => onStageChange(e.target.value as Stage)}
-              className="appearance-none rounded-full bg-subtle-bg py-1 pl-2.5 pr-6 text-[11px] font-semibold text-text-secondary touch-manipulation focus:outline-none focus:ring-2 focus:ring-amber-400"
+              className="appearance-none rounded-full bg-subtle-bg py-1 pl-2.5 pr-6 text-xs font-semibold text-text-secondary touch-manipulation focus:outline-none focus:ring-2 focus:ring-amber-400"
             >
               {stageOptionsForJob(job).map((s) => (
                 <option key={s} value={s}>
@@ -712,7 +712,7 @@ export function CompactJobCard({
               e.stopPropagation();
               onAccept(job.id);
             }}
-            className="flex-1 rounded-lg bg-emerald-50 py-1.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300 touch-manipulation"
+            className="flex-1 rounded-lg bg-emerald-50 py-2 text-sm font-semibold text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300 touch-manipulation"
           >
             Accept
           </button>
@@ -722,7 +722,7 @@ export function CompactJobCard({
               e.stopPropagation();
               onReject(job);
             }}
-            className="flex-1 rounded-lg bg-red-50 py-1.5 text-xs font-semibold text-red-700 dark:bg-red-900/30 dark:text-red-300 touch-manipulation"
+            className="flex-1 rounded-lg bg-red-50 py-2 text-sm font-semibold text-red-700 dark:bg-red-900/30 dark:text-red-300 touch-manipulation"
           >
             Reject
           </button>

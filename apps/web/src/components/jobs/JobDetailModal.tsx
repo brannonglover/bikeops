@@ -289,7 +289,7 @@ function InternalNotesSection({
         <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wide">
           Internal Notes
         </h3>
-        <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-700">
+        <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[0.625rem] font-semibold uppercase tracking-wide text-amber-700">
           <svg className="w-2.5 h-2.5" fill="currentColor" viewBox="0 0 20 20" aria-hidden>
             <path fillRule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clipRule="evenodd" />
           </svg>
@@ -766,7 +766,7 @@ function JobBikePhotoControl({
       </button>
       {open && (
         <div className="absolute left-0 top-full z-20 mt-2 w-64 rounded-xl border border-slate-200 bg-white p-3 shadow-lg">
-          <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+          <p className="mb-2 text-[0.6875rem] font-semibold uppercase tracking-wide text-slate-500">
             Bike photo
           </p>
           {imageUrl ? (
@@ -804,7 +804,7 @@ function JobBikePhotoControl({
               </button>
             ) : null}
           </div>
-          {error && <p className="mt-2 text-[11px] text-red-600">{error}</p>}
+          {error && <p className="mt-2 text-[0.6875rem] text-red-600">{error}</p>}
         </div>
       )}
     </div>
@@ -1172,7 +1172,7 @@ function JobBikeSection({
                 <div className="flex items-start justify-between gap-1">
                   <p className={`font-medium truncate ${isCompleted || isWaitingOnParts ? "text-slate-500" : "text-slate-900"}`}>{displayName}</p>
                   {isCompleted && (
-                    <span className="flex-shrink-0 inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-emerald-700 bg-emerald-200 px-1.5 py-0.5 rounded-md whitespace-nowrap">
+                    <span className="flex-shrink-0 inline-flex items-center gap-1 text-[0.625rem] font-bold uppercase tracking-wide text-emerald-700 bg-emerald-200 px-1.5 py-0.5 rounded-md whitespace-nowrap">
                       <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 20 20" aria-hidden>
                         <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
                       </svg>
@@ -1184,7 +1184,7 @@ function JobBikeSection({
                       <button
                         type="button"
                         onClick={() => handleClearWaitingOnPartsOnly(b.id)}
-                        className="flex-shrink-0 inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-red-700 bg-red-200 px-1.5 py-0.5 rounded-md whitespace-nowrap hover:bg-red-300 transition-colors"
+                        className="flex-shrink-0 inline-flex items-center gap-1.5 text-[0.625rem] font-bold uppercase tracking-wide text-red-700 bg-red-200 px-1.5 py-0.5 rounded-md whitespace-nowrap hover:bg-red-300 transition-colors"
                         title="Remove waiting on parts if this was a mistake"
                       >
                         <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 20 20" aria-hidden>
@@ -1193,7 +1193,7 @@ function JobBikeSection({
                         Waiting on parts
                       </button>
                     ) : (
-                      <span className="flex-shrink-0 inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-red-700 bg-red-200 px-1.5 py-0.5 rounded-md whitespace-nowrap">
+                      <span className="flex-shrink-0 inline-flex items-center gap-1.5 text-[0.625rem] font-bold uppercase tracking-wide text-red-700 bg-red-200 px-1.5 py-0.5 rounded-md whitespace-nowrap">
                         <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 20 20" aria-hidden>
                           <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v4a1 1 0 00.293.707l2.828 2.829a1 1 0 101.415-1.415L11 9.586V6z" clipRule="evenodd" />
                         </svg>
@@ -1206,7 +1206,7 @@ function JobBikeSection({
                       <button
                         type="button"
                         onClick={() => handleToggleWorkingOn(b.id)}
-                        className="flex-shrink-0 inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-amber-700 bg-amber-200 px-1.5 py-0.5 rounded-md whitespace-nowrap hover:bg-amber-300 transition-colors"
+                        className="flex-shrink-0 inline-flex items-center gap-1.5 text-[0.625rem] font-bold uppercase tracking-wide text-amber-700 bg-amber-200 px-1.5 py-0.5 rounded-md whitespace-nowrap hover:bg-amber-300 transition-colors"
                         title="Stop showing this bike as working on"
                       >
                         <span className="relative flex h-2 w-2">
@@ -1216,7 +1216,7 @@ function JobBikeSection({
                         Working on
                       </button>
                     ) : (
-                      <span className="flex-shrink-0 inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-amber-700 bg-amber-200 px-1.5 py-0.5 rounded-md whitespace-nowrap">
+                      <span className="flex-shrink-0 inline-flex items-center gap-1.5 text-[0.625rem] font-bold uppercase tracking-wide text-amber-700 bg-amber-200 px-1.5 py-0.5 rounded-md whitespace-nowrap">
                         <span className="relative flex h-2 w-2">
                           <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-600 opacity-75" />
                           <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-600" />
@@ -1991,7 +1991,7 @@ function JobDetailsDateFields({
               </div>
               <div className="flex items-end gap-1 flex-shrink-0">
                 <div className="min-w-0">
-                  <label className="block text-[11px] text-slate-500 mb-1">Window from</label>
+                  <label className="block text-[0.6875rem] text-slate-500 mb-1">Window from</label>
                   <input
                     type="time"
                     value={windowStart}
@@ -2006,7 +2006,7 @@ function JobDetailsDateFields({
                 </div>
                 <span className="text-slate-400 pb-2.5 text-sm">–</span>
                 <div className="min-w-0">
-                  <label className="block text-[11px] text-slate-500 mb-1">To</label>
+                  <label className="block text-[0.6875rem] text-slate-500 mb-1">To</label>
                   <input
                     type="time"
                     value={windowEnd}
@@ -2022,7 +2022,7 @@ function JobDetailsDateFields({
               </div>
             </div>
             {!windowStart && !windowEnd && (
-              <p className="text-[11px] text-slate-400 italic mt-1">{NO_TIME_SLOT_SELECTED}</p>
+              <p className="text-[0.6875rem] text-slate-400 italic mt-1">{NO_TIME_SLOT_SELECTED}</p>
             )}
           </div>
           <div className="min-w-0">
@@ -2043,7 +2043,7 @@ function JobDetailsDateFields({
               </div>
               <div className="flex items-end gap-1 flex-shrink-0">
                 <div className="min-w-0">
-                  <label className="block text-[11px] text-slate-500 mb-1">Window from</label>
+                  <label className="block text-[0.6875rem] text-slate-500 mb-1">Window from</label>
                   <input
                     type="time"
                     value={returnWindowStart}
@@ -2058,7 +2058,7 @@ function JobDetailsDateFields({
                 </div>
                 <span className="text-slate-400 pb-2.5 text-sm">–</span>
                 <div className="min-w-0">
-                  <label className="block text-[11px] text-slate-500 mb-1">To</label>
+                  <label className="block text-[0.6875rem] text-slate-500 mb-1">To</label>
                   <input
                     type="time"
                     value={returnWindowEnd}
@@ -2074,7 +2074,7 @@ function JobDetailsDateFields({
               </div>
             </div>
             {!returnWindowStart && !returnWindowEnd && (
-              <p className="text-[11px] text-slate-400 italic mt-1">{NO_TIME_SLOT_SELECTED}</p>
+              <p className="text-[0.6875rem] text-slate-400 italic mt-1">{NO_TIME_SLOT_SELECTED}</p>
             )}
           </div>
         </div>
@@ -3744,7 +3744,7 @@ export function JobDetailModal({ job: jobProp, isOpen, onClose, onJobUpdated, on
                       if (!jb) return null;
                       const dp = getDisplayPartsForJobBikeRow(job, jb);
                       return (
-                        <span className="shrink-0 rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-medium text-violet-700">
+                        <span className="shrink-0 rounded-full bg-violet-100 px-2 py-0.5 text-[0.625rem] font-medium text-violet-700">
                           {dp.nickname?.trim() || [dp.make, dp.model].filter(Boolean).join(" ")}
                         </span>
                       );
@@ -3767,7 +3767,7 @@ export function JobDetailModal({ job: jobProp, isOpen, onClose, onJobUpdated, on
                       if (!jb) return null;
                       const dp = getDisplayPartsForJobBikeRow(job, jb);
                       return (
-                        <span className="shrink-0 rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-medium text-sky-700">
+                        <span className="shrink-0 rounded-full bg-sky-100 px-2 py-0.5 text-[0.625rem] font-medium text-sky-700">
                           {dp.nickname?.trim() || [dp.make, dp.model].filter(Boolean).join(" ")}
                         </span>
                       );
@@ -4735,7 +4735,7 @@ function InvoiceTab({ job, onJobUpdated }: { job: Job; onJobUpdated?: (job: Job)
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                                   </svg>
                                 </span>
-                                <span className="shrink-0 rounded bg-violet-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-violet-800">
+                                <span className="shrink-0 rounded bg-violet-50 px-1.5 py-0.5 text-[0.625rem] font-semibold uppercase tracking-wide text-violet-800">
                                   Service
                                 </span>
                                 <p className="font-medium text-slate-900 min-w-0 truncate">
@@ -4900,7 +4900,7 @@ function InvoiceTab({ job, onJobUpdated }: { job: Job; onJobUpdated?: (job: Job)
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                                   </svg>
                                 </span>
-                                <span className="shrink-0 rounded bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-sky-800">
+                                <span className="shrink-0 rounded bg-sky-50 px-1.5 py-0.5 text-[0.625rem] font-semibold uppercase tracking-wide text-sky-800">
                                   Product
                                 </span>
                                 <p className="font-medium text-slate-900 min-w-0 truncate">

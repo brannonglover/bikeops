@@ -50,7 +50,7 @@ function QueuePositionBanner({ queueInfo }: { queueInfo: JobQueueInfo }) {
           <span className="text-base font-bold leading-none tabular-nums text-amber-900">
             {position}
           </span>
-          <span className="mt-0.5 text-[10px] font-medium leading-none text-amber-700">
+          <span className="mt-0.5 text-[0.625rem] font-medium leading-none text-amber-700">
             of {queueSize}
           </span>
         </div>
@@ -87,7 +87,7 @@ function QueuePositionBanner({ queueInfo }: { queueInfo: JobQueueInfo }) {
                     }`}
                   />
                   <span
-                    className={`text-[10px] font-semibold leading-none ${
+                    className={`text-[0.625rem] font-semibold leading-none ${
                       isYou
                         ? "text-amber-800"
                         : slot === 1

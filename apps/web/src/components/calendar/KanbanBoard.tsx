@@ -879,7 +879,7 @@ export function KanbanBoard({ initialJobs }: { initialJobs?: Job[] }) {
                         </button>
                         {job.dropOffDate ? (
                           <span
-                            className="text-[11px] font-semibold text-tertiary bg-subtle-bg px-2 py-1 rounded-md"
+                            className="text-[0.6875rem] font-semibold text-tertiary bg-subtle-bg px-2 py-1 rounded-md"
                             title="Drop-off"
                           >
                             {formatShortDate(job.dropOffDate)}

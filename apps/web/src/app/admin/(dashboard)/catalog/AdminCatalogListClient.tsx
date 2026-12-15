@@ -243,7 +243,7 @@ export function AdminCatalogListClient() {
                           className="h-10 w-10 rounded-lg object-cover border border-slate-200"
                         />
                       ) : (
-                        <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-dashed border-slate-200 bg-slate-50 text-[10px] text-slate-400">
+                        <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-dashed border-slate-200 bg-slate-50 text-[0.625rem] text-slate-400">
                           No img
                         </div>
                       )}

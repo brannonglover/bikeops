@@ -21,7 +21,7 @@ function CustomerName({ conv }: { conv: Conversation }) {
       {/* Name is the phone number until staff fill the contact in. Clears once
           the thread has been opened, not only once the contact is named. */}
       {conv.customer.provisional && !conv.customer.provisionalSeenAt && (
-        <span className="flex-shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-800">
+        <span className="flex-shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[0.625rem] font-semibold uppercase tracking-wide text-amber-800">
           New
         </span>
       )}
@@ -176,7 +176,7 @@ export function ConversationListRow({
               d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"
             />
           </svg>
-          <span className="text-[10px] font-medium leading-none">Archive</span>
+          <span className="text-[0.625rem] font-medium leading-none">Archive</span>
         </button>
       </div>
 

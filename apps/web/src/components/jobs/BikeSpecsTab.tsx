@@ -134,7 +134,7 @@ const SOURCE_LABELS: Record<NonNullable<SpecItemView["source"]>, string> = {
   APPROXIMATE: "Approximate",
 };
 
-const BADGE = "inline-flex rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide";
+const BADGE = "inline-flex rounded px-1.5 py-0.5 text-[0.625rem] font-semibold uppercase tracking-wide";
 
 function bikeRowLabel(job: Job, jobBike: JobBike): string {
   const dp = getDisplayPartsForJobBikeRow(job, jobBike);
@@ -232,7 +232,7 @@ function PartRow({
 }) {
   const note = item.job;
   const busy = actions.busySlot === item.slot;
-  const linkClass = "text-[11px] font-semibold disabled:opacity-40";
+  const linkClass = "text-[0.6875rem] font-semibold disabled:opacity-40";
 
   return (
     <div className="space-y-1.5">
@@ -399,7 +399,7 @@ function MatchedBikeHeader({
         {subtitle && <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{subtitle}</p>}
         <div className="mt-1.5 flex flex-wrap items-center gap-2">
           <SpecStatusBadge status={matched.specStatus} />
-          <span className="text-[11px] text-slate-500 dark:text-slate-400">
+          <span className="text-[0.6875rem] text-slate-500 dark:text-slate-400">
             {matched.identityVerified
               ? `Verified by ${matched.identityVerified.by ?? "Bike Ops"} on ${shortDate(matched.identityVerified.at)}. `
               : `${badge.hint} `}

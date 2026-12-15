@@ -389,7 +389,7 @@ export function AdminCatalogEditClient({ bikeId }: { bikeId: string }) {
               className="grid grid-cols-1 gap-2 rounded-lg border border-slate-100 bg-slate-50/60 p-3 lg:grid-cols-12"
             >
               <label className="lg:col-span-3">
-                <span className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-slate-500">
+                <span className="mb-1 block text-[0.6875rem] font-medium uppercase tracking-wide text-slate-500">
                   Slot
                 </span>
                 <select
@@ -425,7 +425,7 @@ export function AdminCatalogEditClient({ bikeId }: { bikeId: string }) {
                 </select>
               </label>
               <label className="lg:col-span-4">
-                <span className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-slate-500">
+                <span className="mb-1 block text-[0.6875rem] font-medium uppercase tracking-wide text-slate-500">
                   Value
                 </span>
                 <input
@@ -439,7 +439,7 @@ export function AdminCatalogEditClient({ bikeId }: { bikeId: string }) {
                 />
               </label>
               <label className="lg:col-span-2">
-                <span className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-slate-500">
+                <span className="mb-1 block text-[0.6875rem] font-medium uppercase tracking-wide text-slate-500">
                   Standard
                 </span>
                 <input
@@ -453,7 +453,7 @@ export function AdminCatalogEditClient({ bikeId }: { bikeId: string }) {
                 />
               </label>
               <label className="lg:col-span-2">
-                <span className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-slate-500">
+                <span className="mb-1 block text-[0.6875rem] font-medium uppercase tracking-wide text-slate-500">
                   Visibility
                 </span>
                 <select
@@ -484,7 +484,7 @@ export function AdminCatalogEditClient({ bikeId }: { bikeId: string }) {
                 </button>
               </div>
               <label className="lg:col-span-12">
-                <span className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-slate-500">
+                <span className="mb-1 block text-[0.6875rem] font-medium uppercase tracking-wide text-slate-500">
                   Detail / notes
                 </span>
                 <input

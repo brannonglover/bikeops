@@ -147,10 +147,10 @@ export function StageColumn({
         className={`h-2 w-2 flex-shrink-0 rounded-full ${STAGE_DOT_COLORS[stage]}`}
         aria-hidden
       />
-      <h2 className="min-w-0 truncate text-[13px] font-semibold uppercase tracking-wide text-text-secondary">
+      <h2 className="min-w-0 truncate text-[0.8125rem] font-semibold uppercase tracking-wide text-text-secondary">
         {STAGE_LABELS[stage]}
       </h2>
-      <span className="ml-auto flex h-[22px] min-w-[22px] flex-shrink-0 items-center justify-center rounded-full bg-subtle-bg px-1.5 text-[11px] font-bold tabular-nums text-text-tertiary">
+      <span className="ml-auto flex h-[22px] min-w-[22px] flex-shrink-0 items-center justify-center rounded-full bg-subtle-bg px-1.5 text-[0.6875rem] font-bold tabular-nums text-text-tertiary">
         {jobs.length}
       </span>
     </>

@@ -38,7 +38,7 @@ export function MobileTabBar() {
               <Link
                 href={href}
                 aria-current={isActive ? "page" : undefined}
-                className={`relative flex h-full flex-col items-center justify-center gap-0.5 text-[11px] font-semibold touch-manipulation transition-colors ${
+                className={`relative flex h-full flex-col items-center justify-center gap-0.5 text-xs font-semibold touch-manipulation transition-colors ${
                   isActive ? "text-amber-600 dark:text-amber-500" : "text-text-muted"
                 }`}
               >

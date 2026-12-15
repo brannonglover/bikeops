@@ -35,14 +35,14 @@ export function ArchiveJobCard({
     >
       <div className="mb-1.5 flex min-w-0 items-center gap-1.5">
         <span
-          className={`inline-flex shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-semibold leading-tight ${
+          className={`inline-flex shrink-0 rounded-md px-1.5 py-0.5 text-[0.625rem] font-semibold leading-tight ${
             isCancelled ? "bg-red-100 text-red-800" : "bg-emerald-100 text-emerald-800"
           }`}
         >
           {isCancelled ? "Cancelled" : "Completed"}
         </span>
         {isCancelled && (
-          <span className="min-w-0 truncate text-[10px] font-medium text-slate-500">
+          <span className="min-w-0 truncate text-[0.625rem] font-medium text-slate-500">
             {job.archivedAt ? "Archived" : "On archive list"}
           </span>
         )}
@@ -58,7 +58,7 @@ export function ArchiveJobCard({
 
       {job.customerNotes && (
         <p
-          className="mt-1 line-clamp-1 text-[11px] italic text-slate-500"
+          className="mt-1 line-clamp-1 text-[0.6875rem] italic text-slate-500"
           title={job.customerNotes}
         >
           {job.customerNotes}
@@ -70,10 +70,10 @@ export function ArchiveJobCard({
           isCancelled ? "border-red-50" : "border-slate-100"
         }`}
       >
-        <span className="min-w-0 truncate text-[10px] font-medium text-slate-500">
+        <span className="min-w-0 truncate text-[0.625rem] font-medium text-slate-500">
           {footerPrimary}
         </span>
-        <span className="shrink-0 text-[10px] font-medium tabular-nums text-slate-400">
+        <span className="shrink-0 text-[0.625rem] font-medium tabular-nums text-slate-400">
           #{job.id.slice(-6)}
         </span>
       </div>
