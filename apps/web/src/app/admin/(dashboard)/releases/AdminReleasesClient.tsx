@@ -179,7 +179,7 @@ export function AdminReleasesClient() {
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-medium text-slate-900">{release.version}</span>
                     <span
-                      className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${statusClass(
+                      className={`rounded-full border px-2 py-0.5 text-[0.625rem] font-semibold uppercase tracking-wide ${statusClass(
                         release.status
                       )}`}
                     >
@@ -239,7 +239,7 @@ export function AdminReleasesClient() {
                 value={bulletsText}
                 onChange={(event) => setBulletsText(event.target.value)}
                 rows={12}
-                className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-[13px] leading-6 text-slate-900 focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500"
+                className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-[0.8125rem] leading-6 text-slate-900 focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500"
                 placeholder={"Added …\nImproved …\nFixed …"}
               />
             </label>

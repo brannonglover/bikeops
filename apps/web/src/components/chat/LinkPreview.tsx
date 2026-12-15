@@ -52,7 +52,7 @@ export function LinkPreview({ url }: LinkPreviewProps) {
       >
         <div className="px-3 py-2">
           {hostname ? (
-            <div className="text-[10px] font-medium uppercase tracking-wide text-slate-400">
+            <div className="text-[0.625rem] font-medium uppercase tracking-wide text-slate-400">
               {hostname}
             </div>
           ) : null}

@@ -10,6 +10,14 @@
     width: 100%;
   }
 
+  /* Phones: a slightly larger base size so text is easier to read. Sizes are
+     in rem, so text and spacing scale together; desktop stays at 16px. */
+  @media (max-width: 767.98px) {
+    html {
+      font-size: 106.25%;
+    }
+  }
+
   :root {
     --background: #f8fafc;
     --foreground: #0f172a;

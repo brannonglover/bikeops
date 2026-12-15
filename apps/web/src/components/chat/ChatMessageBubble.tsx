@@ -388,7 +388,7 @@ export function ChatMessageBubble({
             ) : (
               <>
                 {isSystemMessage ? (
-                  <div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                  <div className="mb-1 text-[0.625rem] font-semibold uppercase tracking-wide text-slate-500">
                     Automated SMS
                   </div>
                 ) : null}
@@ -533,7 +533,7 @@ export function ChatMessageBubble({
 
       {showDeliveryState ? (
         <div
-          className={`mt-1 flex items-center gap-1 text-[11px] ${
+          className={`mt-1 flex items-center gap-1 text-[0.6875rem] ${
             align === "end" ? "justify-end" : "justify-start"
           } ${
             deliveryState === "FAILED" || smsDelivery?.tone === "bad"

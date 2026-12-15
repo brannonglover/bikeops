@@ -209,7 +209,7 @@ export function BikeImageSearch({
               </div>
             ) : null}
             {results.length > 0 && provider && (
-              <p className="text-[10px] text-slate-400 mt-2">
+              <p className="text-[0.625rem] text-slate-400 mt-2">
                 {provider === "serper" ? (
                   "Images from web search"
                 ) : (

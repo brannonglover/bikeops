@@ -44,7 +44,7 @@ const FIELD_CLASS =
   "mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-base sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500";
 
 const SECTION_LABEL =
-  "text-[11px] font-semibold uppercase tracking-wide text-slate-500";
+  "text-[0.6875rem] font-semibold uppercase tracking-wide text-slate-500";
 
 const EMPTY_BIKE: JobDraftBike = {
   make: "",

@@ -109,13 +109,13 @@ function JobHistoryItem({ job }: { job: HistoryJob }) {
               {bikeSummary(job)}
             </span>
             <span
-              className={`text-[11px] font-medium px-1.5 py-0.5 rounded-full ${stageBadgeClass(job.stage)}`}
+              className={`text-[0.6875rem] font-medium px-1.5 py-0.5 rounded-full ${stageBadgeClass(job.stage)}`}
             >
               {STAGE_LABELS[job.stage] ?? job.stage}
             </span>
             {total > 0 && (
               <span
-                className={`text-[11px] font-medium px-1.5 py-0.5 rounded-full ${paymentBadgeClass(job.paymentStatus)}`}
+                className={`text-[0.6875rem] font-medium px-1.5 py-0.5 rounded-full ${paymentBadgeClass(job.paymentStatus)}`}
               >
                 {PAYMENT_LABELS[job.paymentStatus] ?? job.paymentStatus}
               </span>

@@ -233,7 +233,7 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
                 <BrandLogo width={240} height={120} className="h-9 w-auto max-w-[6.5rem] object-contain" />
               </Link>
               {mobileTitle && (
-                <h1 className="pointer-events-none absolute inset-x-28 truncate text-center text-[17px] font-bold text-text-heading">
+                <h1 className="pointer-events-none absolute inset-x-28 truncate text-center text-[1.0625rem] font-bold text-text-heading">
                   {mobileTitle}
                 </h1>
               )}

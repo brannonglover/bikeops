@@ -124,7 +124,7 @@ export function ThreadCallCard({ call }: { call: ThreadCall }) {
             {showTranscript ? (
               <div className="mt-2 max-h-80 space-y-1.5 overflow-y-auto scrollbar-autohide rounded-xl border border-slate-200 bg-white p-3">
                 {transcript.map((line, index) => (
-                  <p key={index} className="text-[13px] leading-snug">
+                  <p key={index} className="text-[0.8125rem] leading-snug">
                     {line.speaker ? (
                       <span
                         className={`font-medium ${
