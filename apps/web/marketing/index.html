@@ -403,17 +403,17 @@
 
         <div class="spotlight spotlight-reverse">
           <div class="spotlight-copy">
-            <p class="eyebrow">Estimates and invoices</p>
-            <h3>Get the yes without the phone call.</h3>
+            <p class="eyebrow">Invoices and payments</p>
+            <h3>Bill it right. Get paid before pickup.</h3>
             <p>
-              Found a worn chain mid-service? Add it to an estimate and send it. The customer
-              approves or declines each item from their phone, and approved work goes straight onto
-              the bill—with your sales tax, any discount, and parts taken out of stock.
+              Each job’s invoice builds itself from the services and parts on it, with your sales tax
+              and any discount. When the bike is ready, the customer gets a link to the itemized bill
+              and can pay before they walk in.
             </p>
             <ul class="check-list">
-              <li>Per-bike estimates on multi-bike jobs</li>
               <li>Card, Apple Pay, Google Pay, payment links, and cash</li>
-              <li>Full or partial refunds from the invoice</li>
+              <li>Full or partial payments and refunds</li>
+              <li>Receipts that list what each service includes</li>
             </ul>
           </div>
           <figure class="spotlight-media">
@@ -442,6 +442,107 @@
         </div>
       </section>
 
+      <section class="section estimate-section" aria-labelledby="estimate-heading">
+        <div class="estimate-layout">
+          <div class="estimate-copy">
+            <p class="eyebrow">Estimates and approvals</p>
+            <h2 id="estimate-heading">Get the yes without the phone call.</h2>
+            <p>
+              Found more work on the stand? Send an estimate in a minute. The customer approves
+              what they want from their phone, and the job picks up where it left off.
+            </p>
+            <ol class="flow-steps">
+              <li>
+                <strong>Build it from the job</strong>
+                <span>Add catalog services, parts, or custom work, with a note like “Found a worn chain.” On multi-bike jobs, items group under each bike.</span>
+              </li>
+              <li>
+                <strong>Send it by text and email</strong>
+                <span>The job moves to Waiting on Customer, so the whole shop can see what’s on hold.</span>
+              </li>
+              <li>
+                <strong>The customer decides, item by item</strong>
+                <span>Approve some, decline others, or approve a whole bike at once, and leave a note. Nothing goes on the bill unless they approve it.</span>
+              </li>
+              <li>
+                <strong>Back to work, automatically</strong>
+                <span>Approved items join the bill at the quoted price, parts come out of stock, the job returns to its stage, and you get an email.</span>
+              </li>
+            </ol>
+            <p class="estimate-footnote">Customer said yes over the phone? Record their answer yourself and it’s handled the same way.</p>
+          </div>
+
+          <figure class="est-figure" aria-label="Example of the estimate a customer sees on their repair status page">
+            <div class="est-card">
+              <div class="est-head">
+                <div>
+                  <p class="est-kicker">Your approval needed</p>
+                  <p class="est-title">Estimate for recommended work</p>
+                </div>
+                <p class="est-total"><span>Estimate total</span>$70.00</p>
+              </div>
+              <p class="est-message">Found a worn chain, and the rear brake pads are getting thin. — Jordan</p>
+              <p class="est-hint">Approve or decline each item. Nothing is added to your bill unless you approve it.</p>
+              <ul class="est-items">
+                <li class="est-item est-approved">
+                  <div class="est-item-row"><span>Chain replacement</span><b>$38.00</b></div>
+                  <div class="est-buttons"><span class="est-btn est-btn-approve-on">Approve</span><span class="est-btn">Decline</span></div>
+                </li>
+                <li class="est-item est-declined">
+                  <div class="est-item-row"><span>Rear brake pads</span><b>$32.00</b></div>
+                  <div class="est-buttons"><span class="est-btn">Approve</span><span class="est-btn est-btn-decline-on">Decline</span></div>
+                </li>
+              </ul>
+              <span class="est-submit">Send answer · approve $38.00</span>
+            </div>
+            <figcaption>What the customer sees on their repair status page</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section class="section duo-section" aria-labelledby="stock-tax-heading">
+        <div class="section-heading">
+          <p class="eyebrow">Inventory and sales tax</p>
+          <h2 id="stock-tax-heading">Your parts stock and sales tax, kept straight for you.</h2>
+          <p>
+            The two jobs nobody wants at closing time: counting what’s left on the shelf and
+            fixing tax on the bills. Bike Ops does both as you work.
+          </p>
+        </div>
+        <div class="duo">
+          <article class="duo-panel">
+            <p class="eyebrow">Parts inventory</p>
+            <h3>Stock that keeps up with the workshop.</h3>
+            <p>
+              Every tube, tire, and brake pad that goes on a job comes off the shelf count
+              automatically. No end-of-day tally, no surprise empty bins.
+            </p>
+            <ul class="check-list">
+              <li>Stock goes back if a part comes off the job or the job is cancelled</li>
+              <li>Set a reorder level per product and get an email when stock reaches it</li>
+              <li>Low stock and Out of stock badges on your product list</li>
+              <li>Price from cost plus your shop-wide markup, or override it per product</li>
+              <li>Change your markup and every product that follows it re-prices</li>
+              <li>Import products from a spreadsheet with the price column as cost</li>
+            </ul>
+          </article>
+          <article class="duo-panel">
+            <p class="eyebrow">Sales tax and discounts</p>
+            <h3>The right tax on every bill.</h3>
+            <p>
+              Set your rate once and choose whether parts, labor, or both are taxed. Bike Ops
+              works it out on every invoice, receipt, and payment link.
+            </p>
+            <ul class="check-list">
+              <li>Each job keeps its own tax settings, so a rate change never rewrites a bill someone has already paid against</li>
+              <li>Dollar or percent discounts with a reason, taken off before tax</li>
+              <li>Mark a job tax-exempt in one click</li>
+              <li>Customers see the subtotal, discount, and tax on their bill and receipt</li>
+            </ul>
+          </article>
+        </div>
+      </section>
+
       <section class="mid-cta" aria-label="Start a free trial">
         <div>
           <p class="eyebrow">14-day free trial</p>
@@ -466,8 +567,8 @@
             <p>Chat, SMS, and email in one thread per customer, with automatic updates as the bike moves through the shop.</p>
           </article>
           <article>
-            <h3>Pickup and delivery</h3>
-            <p>Offer collection within a radius you set, with separate fees for regular bikes and e-bikes.</p>
+            <h3>Sales tax and discounts</h3>
+            <p>Tax parts, labor, or both at your rate. Add discounts or mark a job tax-exempt, and every bill adds up.</p>
           </article>
           <article>
             <h3>Parts inventory</h3>
@@ -528,6 +629,14 @@
           <article>
             <h3>Can I bring my existing customers?</h3>
             <p>Yes. Import customers, services, and products from CSV or Excel, and match the columns on the way in.</p>
+          </article>
+          <article>
+            <h3>Does it track parts inventory?</h3>
+            <p>Yes. Parts come out of stock as they go on jobs, you can price from cost plus a markup, and you get an email when a product runs low.</p>
+          </article>
+          <article>
+            <h3>Does it handle sales tax?</h3>
+            <p>Yes. Set your rate and whether parts and labor are taxed. Add discounts or mark a job tax-exempt, and every bill shows the tax.</p>
           </article>
           <article>
             <h3>Do customers need an account?</h3>
