@@ -26,7 +26,8 @@ import {
   formatCurrency,
   getJobBikeDisplayTitle,
 } from "@/lib/format";
-import { computeJobSubtotal, getJobPaymentSummary } from "@/lib/job-payments";
+import { computeJobTotals, getJobPaymentSummary } from "@/lib/job-payments";
+import { TotalsBreakdown } from "@/components/jobs/TotalsBreakdown";
 import {
   alertPaymentResult,
   presentJobPaymentSheet,
@@ -602,10 +603,8 @@ export default function JobStatusScreen() {
     );
   }
 
-  const total = computeJobSubtotal({
-    jobServices: job.jobServices,
-    jobProducts: job.jobProducts,
-  });
+  const totals = computeJobTotals(job);
+  const total = totals.total;
   const paymentSummary = getJobPaymentSummary({
     currentStatus: job.paymentStatus,
     subtotal: total,
@@ -776,6 +775,7 @@ export default function JobStatusScreen() {
                 </Text>
               </View>
             ))}
+            <TotalsBreakdown totals={totals} discountReason={job.discountReason} />
             <View style={styles.totalRow}>
               <Text style={styles.totalLabel}>Total</Text>
               <Text style={styles.totalAmount}>{formatCurrency(total)}</Text>

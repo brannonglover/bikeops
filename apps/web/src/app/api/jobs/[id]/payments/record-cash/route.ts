@@ -2,7 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireStaffShop } from "@/lib/api-auth";
 import { sendPaymentReceiptEmail } from "@/lib/email";
-import { computeJobTotal, computeTotalPaid, getJobPaymentSummary, pickJobPricing } from "@/lib/job-payments";
+import {
+  computeJobTotal,
+  computeTotalPaid,
+  getJobPaymentSummary,
+  pickJobPricing,
+  roundCurrency,
+} from "@/lib/job-payments";
 import { buildPaymentReceivedDetails, notifyShopOfPayment } from "@/lib/payment-notifications";
 import { publishJobEvent } from "@/lib/realtime/publish-job-event";
 
@@ -59,12 +65,42 @@ export async function POST(
       );
     }
 
-    const amount = paymentSummary.remaining;
+    // The cash actually received. With no amount (the web button), the whole
+    // remaining balance is recorded.
+    const body: unknown = await request.json().catch(() => null);
+    const rawAmount =
+      body && typeof body === "object" && "amount" in body
+        ? (body as { amount: unknown }).amount
+        : null;
+    const requested = rawAmount == null ? null : Number(rawAmount);
+    if (requested !== null) {
+      if (!Number.isFinite(requested) || Math.round(requested * 100) <= 0) {
+        return NextResponse.json(
+          { error: "Enter a cash amount greater than $0.00" },
+          { status: 400 }
+        );
+      }
+      if (Math.round(requested * 100) > Math.round(paymentSummary.remaining * 100)) {
+        return NextResponse.json(
+          {
+            error: `Cash amount is more than the remaining balance of $${paymentSummary.remaining.toFixed(2)}`,
+            remaining: paymentSummary.remaining,
+          },
+          { status: 400 }
+        );
+      }
+    }
+    const amount = requested !== null ? roundCurrency(requested) : paymentSummary.remaining;
+    const after = getJobPaymentSummary({
+      currentStatus: job.paymentStatus,
+      subtotal,
+      totalPaid: roundCurrency(totalPaid + amount),
+    });
 
     await prisma.job.update({
       where: { id: jobId },
       data: {
-        paymentStatus: "PAID",
+        paymentStatus: after.paymentStatus,
         payments: {
           create: {
             shop: { connect: { id: job.shopId } },
@@ -107,7 +143,7 @@ export async function POST(
 
     const recipientEmail = job.customer?.email?.trim();
     if (jobForEmail && recipientEmail) {
-      const result = await sendPaymentReceiptEmail(jobForEmail, amount);
+      const result = await sendPaymentReceiptEmail(jobForEmail, after.totalPaid);
       if (!result.ok) {
         console.error("Payment receipt email failed for cash payment:", result.error);
       }
@@ -124,10 +160,10 @@ export async function POST(
         bikeModel: job.bikeModel,
         customer: job.customer,
         paymentSummary: {
-          isPaidInFull: true,
-          remaining: 0,
+          isPaidInFull: after.isPaidInFull,
+          remaining: after.remaining,
           subtotal,
-          totalPaid: subtotal,
+          totalPaid: after.totalPaid,
         },
       })
     );

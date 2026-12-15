@@ -12,7 +12,8 @@ import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { LoadingScreen } from "@/components/ui/LoadingScreen";
 import { formatCurrency, getJobBikeDisplayTitle } from "@/lib/format";
-import { computeJobSubtotal, getJobPaymentSummary } from "@/lib/job-payments";
+import { computeJobTotals, getJobPaymentSummary } from "@/lib/job-payments";
+import { TotalsBreakdown } from "@/components/jobs/TotalsBreakdown";
 import {
   alertPaymentResult,
   presentJobPaymentSheet,
@@ -197,13 +198,11 @@ export default function PayScreen() {
     );
   }
 
-  const subtotal = computeJobSubtotal({
-    jobServices: job.jobServices,
-    jobProducts: job.jobProducts,
-  });
+  const totals = computeJobTotals(job);
+  const total = totals.total;
   const paymentSummary = getJobPaymentSummary({
     currentStatus: job.paymentStatus,
-    subtotal,
+    subtotal: total,
     totalPaid:
       typeof job.totalPaid === "number" && Number.isFinite(job.totalPaid)
         ? job.totalPaid
@@ -289,9 +288,10 @@ export default function PayScreen() {
             </View>
           ))}
 
+          <TotalsBreakdown totals={totals} discountReason={job.discountReason} />
           <View style={styles.totalRow}>
             <Text style={styles.totalLabel}>Total</Text>
-            <Text style={styles.totalAmount}>{formatCurrency(subtotal)}</Text>
+            <Text style={styles.totalAmount}>{formatCurrency(total)}</Text>
           </View>
           {hasPartialPayment ? (
             <>
@@ -321,7 +321,7 @@ export default function PayScreen() {
               ? "Processing..."
               : hasPartialPayment
                 ? `Pay ${formatCurrency(paymentSummary.remaining)}`
-                : `Pay ${formatCurrency(subtotal)}`
+                : `Pay ${formatCurrency(total)}`
           }
           onPress={() => void handlePay()}
           loading={paying}

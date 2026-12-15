@@ -33,7 +33,8 @@ import { useTheme } from "@/lib/ThemeContext";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { formatCurrency } from "@/lib/format";
-import { computeJobSubtotal, getJobPaymentSummary } from "@/lib/job-payments";
+import { computeJobTotals, getJobPaymentSummary } from "@/lib/job-payments";
+import { TotalsBreakdown } from "@/components/jobs/TotalsBreakdown";
 import {
   enrichJobFromCatalogs,
   enrichJobService,
@@ -205,10 +206,12 @@ export function InvoiceTab({ job, onJobUpdated }: InvoiceTabProps) {
     );
   }, [products, productSearch]);
 
-  const total = computeJobSubtotal({
+  const totals = computeJobTotals({
+    ...job,
     jobServices,
     jobProducts: jobProductsList,
   });
+  const total = totals.total;
   const grossPaid =
     typeof job.totalPaid === "number" && Number.isFinite(job.totalPaid)
       ? job.totalPaid
@@ -1754,6 +1757,7 @@ export function InvoiceTab({ job, onJobUpdated }: InvoiceTabProps) {
       </View>
 
       {/* Total */}
+      <TotalsBreakdown totals={totals} discountReason={job.discountReason} />
       <View style={styles.totalRow}>
         <Text style={styles.totalLabel}>Total</Text>
         <Text style={styles.totalAmount}>{formatCurrency(total)}</Text>
@@ -2075,7 +2079,11 @@ export function InvoiceTab({ job, onJobUpdated }: InvoiceTabProps) {
                   <Text style={styles.cashModalTitle}>Record cash payment</Text>
                   <Text style={styles.cashModalDesc}>
                     Enter the cash received. The remaining balance is{" "}
-                    {formatCurrency(remaining)}.
+                    {formatCurrency(remaining)}
+                    {totals.tax > 0
+                      ? `, including ${formatCurrency(totals.tax)} sales tax (${Number(totals.taxRatePercent.toFixed(3))}%)`
+                      : ""}
+                    .
                   </Text>
                 </View>
               </View>
