@@ -6,7 +6,7 @@
     <title>Documentation | Bike Ops</title>
     <meta
       name="description"
-      content="Learn how to use Bike Ops—job board, online booking, customers, payments, chat, and shop settings for bike repair shops."
+      content="Learn how to use Bike Ops—job board, online booking, estimates, invoices and sales tax, inventory, rentals, customers, payments, chat, and shop settings for bike repair shops."
     />
     <link rel="canonical" href="https://bikeops.co/docs" />
     <meta property="og:type" content="website" />
@@ -58,9 +58,11 @@
             <li><a href="#workspace">Your shop workspace</a></li>
             <li><a href="#job-board">Job board</a></li>
             <li><a href="#jobs">Jobs, invoices, and payments</a></li>
+            <li><a href="#estimates">Estimates</a></li>
             <li><a href="#booking">Online booking and waitlist</a></li>
             <li><a href="#customers">Customers and bikes</a></li>
-            <li><a href="#catalog">Services and products</a></li>
+            <li><a href="#catalog">Services, products, and inventory</a></li>
+            <li><a href="#rentals">Rentals</a></li>
             <li><a href="#mechanics">Mechanics</a></li>
             <li><a href="#chat">Chat and customer updates</a></li>
             <li><a href="#messages">Automated messages</a></li>
@@ -107,6 +109,7 @@
             <li><strong>Chat</strong> — conversations with customers</li>
             <li><strong>Customers</strong> — CRM and bike records</li>
             <li><strong>Mechanics</strong> — who can be assigned to jobs</li>
+            <li><strong>Rentals</strong> — rental fleet, rates, and reservations</li>
             <li><strong>Reviews</strong> — review links and follow-ups</li>
             <li><strong>Stats</strong> — bikes, revenue, and turnaround</li>
             <li><strong>Archive</strong> — completed work you’ve filed away</li>
@@ -159,8 +162,12 @@
               internal), services, and a shortcut into chat
             </li>
             <li>
-              <strong>Invoice</strong> — line items for services and products, totals, and payment
-              options
+              <strong>Estimate</strong> — build a quote and send it for the customer to approve (see
+              <a href="#estimates">Estimates</a>)
+            </li>
+            <li>
+              <strong>Invoice</strong> — line items for services and products, discount, sales tax,
+              totals, and payment options
             </li>
             <li>
               <strong>Bike specs</strong> — match bikes to the owned Bike Ops parts catalog so
@@ -170,6 +177,20 @@
               <strong>History</strong> — emails, SMS, and activity on that repair
             </li>
           </ul>
+          <h3>Sales tax and discounts</h3>
+          <p>
+            Set your tax rate under <strong>Settings → Sales tax</strong>, and choose whether parts,
+            labor, or both are taxed. Every shop starts at 0%, so nothing changes until you turn it on.
+          </p>
+          <ul>
+            <li>New jobs pick up the shop’s tax settings. Changing the rate updates open jobs that
+              have no payments yet, so a bill someone has already paid against never changes.</li>
+            <li>Add a dollar or percent discount to a job, with a reason.</li>
+            <li>Mark a job tax-exempt, or re-apply the shop rate, from the invoice tab.</li>
+            <li>Invoices, receipts, payment links, and the customer’s status page all show the
+              subtotal, discount, and tax.</li>
+            <li>Receipts list what each service includes, so customers can see the work that was done.</li>
+          </ul>
           <h3>Payments</h3>
           <p>
             Card payments run through Stripe. Customers can pay from a payment link or status page;
@@ -177,10 +198,34 @@
           </p>
           <ul>
             <li>Card, Apple Pay, Google Pay, and Link where available</li>
-            <li>Cash recorded on the invoice</li>
-            <li>Tap to Pay on supported iPhones via Stripe Terminal (set up in shop settings)</li>
+            <li>Cash recorded on the invoice, in full or as a partial payment</li>
+            <li>Full or partial refunds. Card payments are refunded through Stripe; any cash to
+              return is noted on the job.</li>
+            <li>Tap to Pay on iPhone via Stripe Terminal, coming with the iPhone app</li>
             <li>Unpaid jobs stay visible so bikes don’t leave before payment is settled</li>
           </ul>
+        </section>
+
+        <section aria-labelledby="estimates">
+          <h2 id="estimates">Estimates</h2>
+          <p>
+            When a repair needs the customer’s OK before you go ahead, send an estimate instead of
+            calling. Nothing on an estimate reaches the bill until the customer approves it.
+          </p>
+          <ol>
+            <li>Open the job’s <strong>Estimate</strong> tab and add catalog services, parts, or custom work.</li>
+            <li>Send it. The customer gets it by text and email, and the job moves to
+              <strong>Waiting on Customer</strong>.</li>
+            <li>From their status link, the customer approves or declines each item.</li>
+            <li>Approved items become job lines at the quoted price, and any parts come out of stock.
+              The job goes back to the stage it was in, and staff get a push notification and an email.</li>
+          </ol>
+          <p>
+            On jobs with more than one bike, the estimate groups items under each bike with its own
+            subtotal. Choose which bike you’re adding to as you build it. Customers can approve or
+            decline a whole bike’s section at once. Items that aren’t tied to a bike appear under
+            <strong>Whole job</strong>.
+          </p>
         </section>
 
         <section aria-labelledby="booking">
@@ -233,7 +278,7 @@
         </section>
 
         <section aria-labelledby="catalog">
-          <h2 id="catalog">Services and products</h2>
+          <h2 id="catalog">Services, products, and inventory</h2>
           <p>
             Build a catalog of the services and products you sell on repairs. Attach them to jobs as
             line items—per bike when needed, or as ad-hoc charges on the invoice.
@@ -241,10 +286,42 @@
           <ul>
             <li>Set prices in your catalog so booking and invoicing stay consistent.</li>
             <li>Import services and products in bulk when you’re migrating from a spreadsheet.</li>
+            <li>Filter long lists with category chips such as Tubes, Tires, Brakes, and Bearings.</li>
             <li>
               If you offer collection, system collection fees for regular bikes and e-bikes can be
               applied based on delivery type and bike type.
             </li>
+          </ul>
+          <h3 id="inventory">Inventory and pricing</h3>
+          <ul>
+            <li>Each product keeps a stock count. Parts come out of stock when they go on a job and
+              go back if the line is removed or the job is cancelled.</li>
+            <li>Set a low-stock level on a product. When stock reaches it, staff get a push
+              notification and an email to the shop’s notify address so you can reorder.
+              <strong>Low stock</strong> and <strong>Out of stock</strong> badges show on the Products page.</li>
+            <li>Store what you paid for a product and charge cost plus a markup. Set a shop-wide markup
+              on the Products page and override it on any product. Changing the shop markup re-prices
+              products that follow it. Jobs keep the price each part was added at.</li>
+            <li>Product imports treat the price column as cost and add your markup. Exports write
+              cost, so a round trip doesn’t add the markup twice.</li>
+          </ul>
+        </section>
+
+        <section aria-labelledby="rentals">
+          <h2 id="rentals">Rentals</h2>
+          <p>
+            If your shop rents bikes, the <strong>Rentals</strong> page keeps the fleet and bookings
+            next to your repair work. Shops that don’t rent bikes can turn it off in
+            <strong>Settings → Features</strong>.
+          </p>
+          <ul>
+            <li><strong>Overview</strong> — upcoming reservations, fleet availability, and recent activity</li>
+            <li><strong>Reservations</strong> — book a bike for a customer, then check it out and back in</li>
+            <li><strong>Fleet</strong> — each rental bike’s make, model, category, size, photo, and
+              how many you have</li>
+            <li><strong>Rates</strong> — prices by rental length (for example 1 day or 3 days), for
+              every category or just one</li>
+            <li><strong>Add-ons</strong> — extras such as helmets or locks, with prices and stock</li>
           </ul>
         </section>
 
@@ -340,10 +417,13 @@
               email templates
             </li>
             <li>
-              <strong>Features</strong> — chat, reviews, job board filters, and related toggles
+              <strong>Sales tax</strong> — tax rate, and whether parts and labor are taxed
             </li>
             <li>
-              <strong>Payments</strong> — Stripe connection and Tap to Pay / Terminal setup
+              <strong>Features</strong> — chat, reviews, rentals, job board filters, and related toggles
+            </li>
+            <li>
+              <strong>Payments</strong> — Stripe connection
             </li>
           </ul>
         </section>
@@ -351,8 +431,15 @@
         <section aria-labelledby="mobile">
           <h2 id="mobile">Mobile apps</h2>
           <p>
-            Staff can run Bike Ops on iPhone and iPad for the job board, invoices, chat, and Tap to
-            Pay. Allow push notifications in iOS settings if you want job and chat alerts on the floor.
+            Bike Ops runs in the browser on any phone, tablet, or computer. On a phone, staff get a
+            layout built for small screens: the job board becomes a list grouped by stage, with
+            sections you can collapse; job cards are compact, with a status menu to move a job; and
+            Jobs, Chat, Customers, and Services sit in tabs along the bottom. Everything else is in the
+            menu at the top right.
+          </p>
+          <p>
+            Native iPhone and iPad apps for staff are coming soon, with the job board, invoices, chat,
+            and Tap to Pay.
           </p>
           <p>
             Customers use magic-link access for chat and status—Bike Ops does not issue customer

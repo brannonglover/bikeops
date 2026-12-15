@@ -6,7 +6,7 @@
     <title>Product Tour | Bike Ops</title>
     <meta
       name="description"
-      content="Tour Bike Ops bike repair software—live repair board, mechanic roster, online bookings, customer messaging, payments, and more."
+      content="Tour Bike Ops bike repair software—live repair board, online bookings, estimates, invoices with sales tax, parts inventory, bike rentals, customer messaging, and payments."
     />
     <link rel="canonical" href="https://bikeops.co/tour" />
     <meta property="og:type" content="website" />
@@ -14,7 +14,7 @@
     <meta property="og:title" content="Product Tour | Bike Ops" />
     <meta
       property="og:description"
-      content="See the Bike Ops shop workspace: web job board, iPad and iPhone apps, features, and how it compares to paper and generic POS."
+      content="See the Bike Ops shop workspace: the job board, estimates, invoicing, inventory, rentals, and how it compares to paper and generic POS."
     />
     <meta property="og:url" content="https://bikeops.co/tour" />
     <meta property="og:image" content="https://bikeops.co/screenshots/ipad-job-board.png" />
@@ -70,7 +70,7 @@
             "@id": "https://bikeops.co/tour#webpage",
             "url": "https://bikeops.co/tour",
             "name": "Product Tour | Bike Ops",
-            "description": "Tour Bike Ops bike repair software—live repair board, mechanic roster, online bookings, customer messaging, payments, and more.",
+            "description": "Tour Bike Ops bike repair software—live repair board, online bookings, estimates, invoices with sales tax, parts inventory, bike rentals, customer messaging, and payments.",
             "isPartOf": {
               "@id": "https://bikeops.co/#organization"
             }
@@ -101,6 +101,30 @@
                 "acceptedAnswer": {
                   "@type": "Answer",
                   "text": "Yes. Bike Ops includes online booking workflows so customers can submit contact details, bike information, requested services, drop-off timing, and pickup notes."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Can customers approve repair estimates online?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. Staff send an estimate from the job, and the customer approves or declines each item from their repair status link. Approved items go straight onto the bill at the quoted price."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Does Bike Ops track parts inventory?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. Parts added to a job come out of stock, products can be priced from cost plus a markup, and staff are alerted when a product runs low."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Can Bike Ops manage bike rentals?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. The Rentals area tracks your rental fleet, duration-based rates, add-ons, and reservations through check-out and check-in."
                 }
               },
               {
@@ -212,7 +236,7 @@
       <section id="features" class="section">
         <div class="section-heading">
           <p class="eyebrow">Built for the shop floor</p>
-          <h2>Everything a shop needs to take repair work online and assign it clearly.</h2>
+          <h2>Everything a shop needs to take in repair work, quote it, and get paid.</h2>
         </div>
         <div class="feature-grid">
           <article>
@@ -233,11 +257,23 @@
           </article>
           <article>
             <h3>Service catalog</h3>
-            <p>Import services and products, attach them to jobs, and keep pricing visible to staff.</p>
+            <p>Import services and products, filter them by category, attach them to jobs, and keep pricing visible to staff.</p>
           </article>
           <article>
-            <h3>Payment flexibility</h3>
-            <p>Accept Stripe payments, record cash, send payment links, and keep every job’s payment state visible.</p>
+            <h3>Estimates customers approve</h3>
+            <p>Send an estimate from the job. Customers approve or decline each item—or each bike—from their status link, and approved work lands on the bill.</p>
+          </article>
+          <article>
+            <h3>Parts inventory</h3>
+            <p>Parts come out of stock as they go on jobs. Price from cost plus your markup and get an alert when a product runs low.</p>
+          </article>
+          <article>
+            <h3>Bike rentals</h3>
+            <p>Track your rental fleet, set rates by duration, sell add-ons, and run reservations through check-out and check-in.</p>
+          </article>
+          <article>
+            <h3>Invoices and payments</h3>
+            <p>Bill with your sales tax and per-job discounts, take Stripe payments or cash, send payment links, issue refunds, and see what’s unpaid.</p>
           </article>
         </div>
       </section>
@@ -284,6 +320,18 @@
             <span role="cell">A mechanic roster tied to each repair job</span>
           </div>
           <div class="comparison-row" role="row">
+            <span role="cell">Estimates and approvals</span>
+            <span role="cell">Phone calls and scribbled yeses</span>
+            <span role="cell">Quotes may live apart from the repair</span>
+            <span role="cell">Customers approve each item online and it lands on the bill</span>
+          </div>
+          <div class="comparison-row" role="row">
+            <span role="cell">Parts stock</span>
+            <span role="cell">Counted by hand, if at all</span>
+            <span role="cell">Inventory may not follow repair jobs</span>
+            <span role="cell">Parts come out of stock as they go on jobs, with low-stock alerts</span>
+          </div>
+          <div class="comparison-row" role="row">
             <span role="cell">Payment state</span>
             <span role="cell">Staff have to remember what is unpaid</span>
             <span role="cell">Payment tools may be separate from service status</span>
@@ -308,7 +356,9 @@
             <li>A repair board that shows what is booked, active, waiting on parts, ready, complete, and unpaid.</li>
             <li>A mechanic roster so the shop can assign work clearly instead of relying on sticky notes or memory.</li>
             <li>Customer messaging and status pages that reduce phone calls without hiding important context.</li>
-            <li>Payment links, cash recording, and invoice state that stay visible next to the repair order.</li>
+            <li>Estimates customers can approve themselves, so work doesn’t wait on a phone call.</li>
+            <li>Payment links, cash recording, sales tax, and invoice state that stay visible next to the repair order.</li>
+            <li>Parts inventory that updates as parts go on jobs, so you know when to reorder.</li>
             <li>Simple setup with pricing that works from a single bay to a full service department.</li>
           </ul>
         </div>
@@ -338,7 +388,19 @@
           </article>
           <article>
             <h3>Does it help with payments?</h3>
-            <p>Yes. Bike Ops supports Stripe-powered payments, cash recording, payment links, and visible payment states on repair jobs.</p>
+            <p>Yes. Bike Ops supports Stripe-powered payments, cash recording, payment links, refunds, sales tax, discounts, and visible payment states on repair jobs.</p>
+          </article>
+          <article>
+            <h3>Can customers approve estimates online?</h3>
+            <p>Yes. Send an estimate from the job and the customer approves or declines each item from their status link. Approved items go onto the bill at the quoted price.</p>
+          </article>
+          <article>
+            <h3>Does it track parts inventory?</h3>
+            <p>Yes. Parts added to a job come out of stock, products can be priced from cost plus a markup, and staff get an alert when stock runs low.</p>
+          </article>
+          <article>
+            <h3>Can it manage bike rentals?</h3>
+            <p>Yes. The Rentals area covers your fleet, duration-based rates, add-ons, and reservations. Shops that don’t rent bikes can turn it off.</p>
           </article>
         </div>
       </section>
