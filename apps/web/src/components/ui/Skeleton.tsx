@@ -235,7 +235,7 @@ export function BillingSkeleton() {
 export function ChatPageSkeleton() {
   return (
     <div
-      className="flex h-[calc(100vh-8rem)] min-h-[40vh] overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 md:h-[calc(100vh-5rem)]"
+      className="flex flex-1 min-h-[40vh] overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 md:flex-none md:h-[calc(100vh-5rem)]"
       aria-busy="true"
       aria-label="Loading chat"
     >

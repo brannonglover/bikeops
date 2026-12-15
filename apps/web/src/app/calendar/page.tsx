@@ -16,7 +16,7 @@ export default async function CalendarPage() {
   const initialJobs = shopId ? await getBoardJobsForShop(shopId) : [];
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+    <div className="flex flex-1 flex-col md:min-h-0 md:overflow-hidden">
       <Suspense fallback={<BoardSkeleton />}>
         <KanbanBoard initialJobs={initialJobs} />
       </Suspense>

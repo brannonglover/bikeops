@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type CSSProperties } from "react";
 import Link from "next/link";
+import { Bike as BikeIcon } from "lucide-react";
 import {
   useDraggable,
   type DraggableAttributes,
@@ -545,6 +546,188 @@ export function JobCardContent({
         </div>
       )}
       </div>
+    </div>
+  );
+}
+
+/**
+ * Compact card for the phone Job Board list, laid out like the native app's
+ * job card: bike + payment, customer, alerts, services, dates. A small status
+ * chip stands in for the full-width status select; tap the card for details.
+ */
+export function CompactJobCard({
+  job,
+  onJobClick,
+  onAccept,
+  onReject,
+  onStageChange,
+}: {
+  job: Job;
+  onJobClick?: (job: Job) => void;
+  onAccept?: (jobId: string) => void;
+  onReject?: (job: Job) => void;
+  onStageChange?: (stage: Stage) => void;
+}) {
+  const unreadChatCustomerIds = useUnreadChatCustomerIds();
+  const hasPendingChat = !!job.customerId && unreadChatCustomerIds.has(job.customerId);
+  const isCollection = job.deliveryType === "COLLECTION_SERVICE";
+  const serviceSummary = getJobServiceSummary(job);
+  const bikeCount = job.jobBikes?.length ?? 0;
+  const isOpen = job.stage !== "COMPLETED" && job.stage !== "CANCELLED";
+  const isWaitingOnParts =
+    isOpen &&
+    (job.stage === "WAITING_ON_PARTS" ||
+      (job.jobBikes ?? []).some(
+        (b) => b.waitingOnPartsAt && !b.completedAt && b.id !== job.workingOnJobBikeId,
+      ));
+  const activeBike = job.workingOnJobBikeId
+    ? (job.jobBikes ?? []).find((b) => b.id === job.workingOnJobBikeId)
+    : undefined;
+  const activeBikeName = activeBike
+    ? (() => {
+        const dp = getDisplayPartsForJobBikeRow(job, activeBike);
+        return dp.nickname?.trim() || [dp.make, dp.model].filter(Boolean).join(" ");
+      })()
+    : null;
+  const customerName = job.customer
+    ? job.customer.lastName
+      ? `${job.customer.firstName} ${job.customer.lastName}`
+      : job.customer.firstName
+    : null;
+  const isPending = job.stage === "PENDING_APPROVAL";
+  const stopCardTap = {
+    onClick: (e: React.MouseEvent) => e.stopPropagation(),
+    onKeyDown: (e: React.KeyboardEvent) => e.stopPropagation(),
+  };
+
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={() => onJobClick?.(job)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onJobClick?.(job);
+        }
+      }}
+      className="flex min-w-0 flex-col gap-1.5 rounded-xl border border-surface-border bg-surface p-3 text-left shadow-job-card active:bg-subtle-bg touch-manipulation dark:shadow-none"
+    >
+      <div className="flex min-w-0 items-center gap-1.5">
+        <BikeIcon className="h-4 w-4 flex-shrink-0 text-text-muted" />
+        <h3 className="min-w-0 flex-1 truncate text-sm font-semibold text-text-heading">
+          {getJobCardBikeTitle(job)}
+        </h3>
+        {job.paymentStatus === "PAID" ? (
+          <span className="flex-shrink-0 rounded-md bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300">
+            Paid
+          </span>
+        ) : job.paymentStatus === "PENDING" ? (
+          <span className="flex-shrink-0 rounded-md bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
+            Part paid
+          </span>
+        ) : null}
+      </div>
+
+      {customerName && (
+        <p className="truncate text-xs text-text-tertiary">{customerName}</p>
+      )}
+
+      {(isWaitingOnParts || activeBikeName || hasPendingChat) && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-semibold">
+          {isWaitingOnParts && <span className="text-red-700 dark:text-red-400">Waiting on parts</span>}
+          {activeBikeName && (
+            <span className="truncate text-amber-700 dark:text-amber-400">Working on {activeBikeName}</span>
+          )}
+          {hasPendingChat && job.customerId && (
+            <Link
+              href={`/chat?customer=${encodeURIComponent(job.customerId)}`}
+              {...stopCardTap}
+              className="flex items-center gap-1 text-emerald-700 dark:text-emerald-400"
+            >
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden />
+              Chat waiting
+            </Link>
+          )}
+        </div>
+      )}
+
+      {(bikeCount > 1 || serviceSummary) && (
+        <p className="truncate text-xs text-text-secondary">
+          {bikeCount > 1 ? `${bikeCount} bikes` : null}
+          {bikeCount > 1 && serviceSummary ? " · " : null}
+          {serviceSummary}
+        </p>
+      )}
+
+      <div className="flex min-w-0 items-center gap-2">
+        <p className="min-w-0 flex-1 truncate text-[11px] text-text-muted">
+          {job.dropOffDate && (
+            <>
+              {isCollection ? "Collection" : "Drop-off"}: {formatDate(job.dropOffDate)}
+            </>
+          )}
+          {job.dropOffDate && job.pickupDate ? " · " : null}
+          {job.pickupDate && (
+            <>
+              {isCollection ? "Return" : "Pickup"}: {formatDate(job.pickupDate)}
+            </>
+          )}
+        </p>
+        {!isPending && onStageChange && (
+          <label className="relative flex-shrink-0" {...stopCardTap}>
+            <span className="sr-only">Change job status</span>
+            <select
+              value={job.stage}
+              onChange={(e) => onStageChange(e.target.value as Stage)}
+              className="appearance-none rounded-full bg-subtle-bg py-1 pl-2.5 pr-6 text-[11px] font-semibold text-text-secondary touch-manipulation focus:outline-none focus:ring-2 focus:ring-amber-400"
+            >
+              {stageOptionsForJob(job).map((s) => (
+                <option key={s} value={s}>
+                  {STAGE_LABELS[s]}
+                </option>
+              ))}
+            </select>
+            <svg
+              className="pointer-events-none absolute right-1.5 top-1/2 h-3 w-3 -translate-y-1/2 text-text-muted"
+              viewBox="0 0 20 20"
+              fill="currentColor"
+              aria-hidden
+            >
+              <path
+                fillRule="evenodd"
+                d="M5.23 7.21a.75.75 0 011.06.02L10 11.17l3.71-3.94a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"
+                clipRule="evenodd"
+              />
+            </svg>
+          </label>
+        )}
+      </div>
+
+      {isPending && onAccept && onReject && (
+        <div className="mt-1 flex gap-2 border-t border-surface-border-subtle pt-2">
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onAccept(job.id);
+            }}
+            className="flex-1 rounded-lg bg-emerald-50 py-1.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300 touch-manipulation"
+          >
+            Accept
+          </button>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onReject(job);
+            }}
+            className="flex-1 rounded-lg bg-red-50 py-1.5 text-xs font-semibold text-red-700 dark:bg-red-900/30 dark:text-red-300 touch-manipulation"
+          >
+            Reject
+          </button>
+        </div>
+      )}
     </div>
   );
 }

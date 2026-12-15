@@ -16,7 +16,6 @@ import {
 } from "@dnd-kit/core";
 import { arrayMove } from "@dnd-kit/sortable";
 import { StageColumn } from "./StageColumn";
-import { MobileJobQueue } from "./MobileJobQueue";
 import { JobCardContent } from "./JobCard";
 import { BoardSkeleton } from "./BoardSkeleton";
 import { RejectBookingModal } from "./RejectBookingModal";
@@ -808,7 +807,7 @@ export function KanbanBoard({ initialJobs }: { initialJobs?: Job[] }) {
           {savedToast}
         </div>
       )}
-      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-hidden rounded-3xl bg-job-board p-5 shadow-float ring-1 ring-black/[0.04] dark:!bg-transparent dark:!shadow-none dark:ring-0 sm:p-6">
+      <div className="-mx-4 -mt-4 -mb-4 md:mb-0 flex flex-1 flex-col gap-5 bg-job-board px-4 py-5 sm:-mx-6 sm:px-6 md:mx-0 md:mt-0 md:min-h-0 md:overflow-hidden md:rounded-3xl md:p-6 md:shadow-float md:ring-1 md:ring-black/[0.04] dark:!bg-transparent dark:!shadow-none dark:ring-0">
       {showPaidBanner && (
         <div
           className="flex items-center justify-between gap-4 rounded-lg bg-emerald-50 border border-emerald-200 px-4 py-3 text-emerald-800"
@@ -977,19 +976,41 @@ export function KanbanBoard({ initialJobs }: { initialJobs?: Job[] }) {
         onDragStart={handleDragStart}
         onDragEnd={handleDragEnd}
       >
-        <MobileJobQueue
-          pendingJobs={jobsByStage.PENDING_APPROVAL || []}
-          bookedInJobs={jobsByStage.BOOKED_IN || []}
-          onJobClick={(job) => setSelectedJob(job)}
-          onAccept={handleAccept}
-          onReject={handleRejectClick}
-          jobNotifyCustomer={jobNotifyCustomer}
-          onJobNotifyCustomerChange={onJobNotifyCustomerChange}
-        />
-
-        <p className="md:hidden text-xs font-medium text-slate-400 -mb-1 flex-shrink-0">
-          Swipe columns to browse — on mobile, use Status on a card to move it
-        </p>
+        {isMobileBoard ? (
+          /* Phones: one vertical list of stages, like the native app's Jobs screen. */
+          <div className="flex flex-col gap-6 pb-2">
+            {(() => {
+              const listStages: Stage[] = [
+                "PENDING_APPROVAL" as Stage,
+                ...visibleStages,
+              ].filter((stage) => (jobsByStage[stage]?.length ?? 0) > 0);
+              if (listStages.length === 0) {
+                return (
+                  <p className="py-16 text-center text-sm font-medium text-text-muted">
+                    No jobs here yet
+                  </p>
+                );
+              }
+              return listStages.map((stage) => (
+                <StageColumn
+                  key={stage}
+                  layout="list"
+                  stage={stage}
+                  jobs={jobsByStage[stage] || []}
+                  onJobClick={(job) => setSelectedJob(job)}
+                  onAccept={stage === "PENDING_APPROVAL" ? handleAccept : undefined}
+                  onReject={stage === "PENDING_APPROVAL" ? handleRejectClick : undefined}
+                  dragDisabled
+                  showMobileStageSelect={stage !== "PENDING_APPROVAL"}
+                  onStageChange={patchJobStage}
+                  jobNotifyCustomer={jobNotifyCustomer}
+                  onJobNotifyCustomerChange={onJobNotifyCustomerChange}
+                  onJobUpdated={handleJobUpdated}
+                />
+              ));
+            })()}
+          </div>
+        ) : (
         <div className="flex min-h-0 flex-1 gap-5 overflow-x-auto scrollbar-autohide overflow-y-hidden overscroll-x-contain pb-2 w-full">
           {visibleStages.map((stage) => (
             <StageColumn
@@ -1006,6 +1027,7 @@ export function KanbanBoard({ initialJobs }: { initialJobs?: Job[] }) {
             />
           ))}
         </div>
+        )}
 
         <DragOverlay dropAnimation={{ duration: 0 }}>
           {(() => {

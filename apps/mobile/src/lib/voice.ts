@@ -272,15 +272,18 @@ export function withConnectTimeout<T>(work: Promise<T>, ms: number): Promise<T> 
 
 
 /**
- * The access token the last successful registration used.
- *
- * Unregistering needs a token for the same identity, but by the time sign-out
- * reaches CallProvider the staff session has already been ended on the server,
- * so a fresh one can no longer be fetched. Tokens last an hour (the server's
- * ttl), which covers sign-out soon after launch or foregrounding; past that,
- * unregistering fails and is logged.
+ * The access token the last successful registration used: a fallback for
+ * unregistering when a fresh token can't be fetched. Tokens last an hour (the
+ * server's ttl), so it is no substitute for unregistering before sign-out
+ * (unregisterBeforeSignOut), which is what normally does it.
  */
 let registeredToken: string | null = null;
+
+/** Unregistered by sign-out itself; nothing left for CallProvider to undo. */
+let unregisteredForSignOut = false;
+
+/** How long sign-out waits for the unregister before going ahead anyway. */
+const SIGN_OUT_UNREGISTER_TIMEOUT_MS = 8_000;
 
 /**
  * Registers this device to receive inbound calls as Twilio Client invites.
@@ -305,6 +308,7 @@ export async function registerForIncomingCalls(): Promise<void> {
   const { token } = await getVoiceAccessToken(currentPlatform());
   await getVoiceDevice().register(token);
   registeredToken = token;
+  unregisteredForSignOut = false;
 }
 
 /**
@@ -319,11 +323,39 @@ export async function unregisterForIncomingCalls(): Promise<void> {
   try {
     ({ token } = await getVoiceAccessToken(currentPlatform()));
   } catch (error) {
+    // Signed out, and sign-out already unregistered: done.
+    if (unregisteredForSignOut) return;
     token = registeredToken;
     if (!token) throw error;
   }
   await getVoiceDevice().unregister(token);
   registeredToken = null;
+}
+
+/**
+ * Unregisters this device while the staff session still exists, so a fresh
+ * token can be fetched. Called at the start of sign-out. Without it the
+ * unregister ran after the session was gone, fell back to the token from the
+ * last registration, and failed once that was over an hour old (the usual
+ * case at the end of a day): the signed-out phone kept ringing for the shop.
+ *
+ * Best effort and bounded: sign-out goes ahead if this fails or is slow, and
+ * CallProvider's own unregister after sign-out remains the fallback.
+ */
+export async function unregisterBeforeSignOut(): Promise<void> {
+  try {
+    await Promise.race([
+      unregisterForIncomingCalls().then(() => {
+        unregisteredForSignOut = true;
+      }),
+      new Promise<void>((_, reject) =>
+        setTimeout(() => reject(new Error("timed out")), SIGN_OUT_UNREGISTER_TIMEOUT_MS)
+      ),
+    ]);
+    console.log("[voice] unregistered for incoming calls before sign-out");
+  } catch (error) {
+    console.warn("[voice] unregistering before sign-out failed:", error);
+  }
 }
 
 /** Details the server attached to an invite via the `To` query string. */

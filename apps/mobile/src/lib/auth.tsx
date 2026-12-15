@@ -23,6 +23,7 @@ import {
   type AuthRole,
 } from "./api";
 import { unregisterPushToken } from "./notifications";
+import { unregisterBeforeSignOut } from "./voice";
 
 interface StaffUser {
   id: string;
@@ -158,7 +159,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const staffLogout = useCallback(async () => {
-    await unregisterPushToken("staff");
+    // Both need the session, so both go before it ends.
+    await Promise.all([unregisterPushToken("staff"), unregisterBeforeSignOut()]);
     await apiStaffLogout();
     queryClient.clear();
     setRole(null);

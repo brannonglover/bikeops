@@ -1,5 +1,7 @@
 # Phase 0C: physical iPhone call tests
 
+> **Retired (December 2026).** This matrix is no longer run in full. The final Phase 0 build is checked with one incoming and one outgoing call, then used normally; real calls and their automatic traces take the place of these tests. What was and wasn't validated is recorded in [calling-architecture-audit.md](calling-architecture-audit.md), "Phase 0 close-out". The tests stay here as a reference for investigating a specific failure.
+
 These tests check the Phase 0 calling build on a real iPhone. Each test lists:
 - how to run it;
 - what should happen;

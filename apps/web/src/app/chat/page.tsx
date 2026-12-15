@@ -1328,7 +1328,7 @@ function ChatPageContent() {
   }
 
   return (
-    <div className="flex flex-col h-[calc(100vh-8rem)] min-h-0 md:h-[calc(100vh-5rem)] -mx-4 -mb-6 sm:-mx-6 sm:-mb-6 md:mx-0 md:mb-0 md:rounded-xl md:border md:border-slate-200 md:shadow-soft bg-white overflow-hidden">
+    <div className="flex flex-col flex-1 min-h-0 md:flex-none md:h-[calc(100vh-5rem)] -mx-4 -mb-4 sm:-mx-6 md:mx-0 md:mb-0 md:rounded-xl md:border md:border-slate-200 md:shadow-soft bg-white overflow-hidden">
       <div className="flex flex-1 min-h-0">
         {/* Conversation list */}
         <aside

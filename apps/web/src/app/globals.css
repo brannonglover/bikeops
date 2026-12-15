@@ -6,7 +6,7 @@
 
 @layer base {
   html {
-    overflow-x: hidden;
+    overflow-x: clip;
     width: 100%;
   }
 
@@ -58,7 +58,7 @@
     color: var(--foreground);
     background: var(--background);
     font-family: var(--font-jakarta), system-ui, -apple-system, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
-    overflow-x: hidden;
+    overflow-x: clip;
     width: 100%;
     max-width: 100%;
   }
@@ -208,6 +208,14 @@ html.dark .bg-staff-canvas {
   background-image:
     radial-gradient(ellipse 120% 80% at 50% -20%, rgba(51, 65, 85, 0.22) 0%, transparent 55%),
     radial-gradient(ellipse 80% 60% at 100% 100%, rgba(15, 23, 42, 0.45) 0%, transparent 50%);
+}
+
+/* Phones follow the native app: plain light (or dark-theme) screens, no dark canvas */
+@media (max-width: 767.98px) {
+  .bg-staff-canvas,
+  html.dark .bg-staff-canvas {
+    background: var(--surface);
+  }
 }
 
 /* Floating panel elevation on dark canvas */

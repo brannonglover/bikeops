@@ -291,7 +291,7 @@ Built in Phase 0, kept and moved into the engine in Phase 2:
 
 Each phase keeps outbound calls, inbound routing, voicemail, multi-device ringing, call history and AI handoff working, and has an exit check.
 
-### Phase 0: stabilize and measure — implemented, awaiting device verification
+### Phase 0: stabilize and measure — complete for internal use (December 2026; see the close-out below)
 
 Nothing below is committed, and none of it has run on a phone yet. The native patches have not been compiled (no Xcode in the environment that wrote them); the first EAS build is their compile check.
 
@@ -580,6 +580,54 @@ Internal builds now take their own build number (`15a8595`, `autoIncrement` on t
   - Both point to the caller's leg ending at about 00:04:45, with Twilio then cancelling the ring, rather than the ring timing out.
 - **Supporting evidence (2026-12-06 18:12):** the next call rang for about 15.5 s before being answered, well past 5 s. A short ring isn't happening on every call.
 - **Next (not yet run):** a controlled unanswered call with the caller staying on the line should ring for about 30 s and then play voicemail. If it ends after about 5 s with the caller still connected, the logs from that call will show which leg ended first.
+
+### Phase 0 close-out: lifecycle corrections and the final internal build (December 2026)
+
+Phase 0 is complete for internal use. The extensive device matrix is retired: after a basic incoming and outgoing call on the final internal build, BikeOps is used normally, and real calls are the test. Diagnostics run on their own; the database is queried only to investigate a real calling problem.
+
+**What the final build adds** (branch `calls/phase-0c-lifecycle`)
+- **Audio health follows the call lifecycle** (`82f1d7d`, `d7544a6`). Each call attempt has its own tracker ([call-audio-tracker.ts](../src/lib/call-audio-tracker.ts)) with phases ringing, activating, connected, ending and ended. Ending starts at the first confirmed termination for that attempt (hang-up request, CallKit end action, decline, cancel, timeout, failure, disconnect). Only events stamped before then change the call's verdict, worst health and media results; later ones are recorded as `audio_teardown_health`. This fixes the R2 defect, where a normal hang-up overwrote a verified call with "failed".
+- **Legitimate pauses are told apart from lost audio** (`010525e`). A CallKit hold, an iOS interruption and Twilio reconnecting read `interrupted` (`call_on_hold`, `system_interruption`, `reconnecting`). An unexplained deactivation gets 3 s to come back (`audio_session_recovering`) before it is `failed: audio_session_lost`. A system interruption is excused for 30 s at most. Media after a pause is judged from a fresh baseline. Route changes are recorded, not judged.
+- **Attempt scoping** (`010525e`). An event that carries only the Call id goes to the attempt that is still live, not to an earlier attempt still tearing down.
+- **CallKit hold is logged natively** (`e3ab819`, `callkit_set_held_action`). Logging only.
+- **Sign-out now unregisters the phone** (functional fix, found in the pre-build review). Sign-out used to end the session first, so the unregister that followed had no fresh token, fell back to the one from the last registration, and failed once that was over an hour old: a phone signed out at the end of a day stayed registered and kept ringing for shop calls. `staffLogout` now unregisters first, while the session exists (`unregisterBeforeSignOut` in [voice.ts](../src/lib/voice.ts), bounded at 8 s); CallProvider's unregister stays as the fallback.
+
+**Validation done**
+- Automated: 52 unit tests across the audio classifier, lifecycle tracker, attribution, trace matching and calling readiness, including a replay of the R2 call's exact event order. Each new test was checked to fail with its fix removed.
+- Device (builds `019ac8ae`, `5eeb5c7f`): PushKit completion after the CallKit report, microphone prompt at launch (R1), answer to audio session in 0.24–0.33 s and to connected in about 1.1 s, teardown events in the right trace, media counters rising both ways at the voice packet rate (about 50 a second) and verified about 5 s after connect (R2 trace, read from the database), the ring timeout and the voicemail route (controlled unanswered call, 2026-12-06 18:18, at the then 30 s timeout; it is now 20 s, `DIAL_RING_SECONDS`).
+- Code review of the call paths for missed calls, silent audio, failed connections and wrong termination before the final build.
+
+**Validation limitations (accepted for internal use)**
+- **Not run on a device:** an unanswered call on the final build (R3); microphone access revoked (R4); two calls back to back (R5); hold, Siri and other interruptions; Bluetooth route changes; caller hang-up while answering; answered on another device; outbound calls on the follow-up builds; Android. These are covered by unit tests and code review only, and real use will exercise them.
+- **Microphone revoked without reopening BikeOps:** iOS ends the app when microphone access changes, and nothing removes the phone's Twilio registration until the app runs again. The next call still rings this phone; if answered, the caller likely hears nothing. The app then sees the denial and unregisters, so one call is expected to be affected. Packet-based health can't detect this (a denied microphone still sends silent packets).
+- **Hold on builds before the final one** reads as a lost session after 3 s, because those builds don't log the hold.
+- **"Verified" means packets flow both ways**, not that anyone can hear: output route, volume and a muted or denied microphone are invisible to it.
+- **Uploads are all or nothing** (see §5.6, per-trace acknowledgements). One rejected trace holds back its batch until trimmed.
+- **Known, not fixed (from the review):**
+  - Queue path only (shops with `voiceNativeRingEnabled` off; not BBM): answering connects the longest-waiting caller, not necessarily the one tapped (`buildDequeueTwiml`).
+  - "End & Accept" from CallKit while on a call works, but the app screen can briefly show the previous caller's name and timer.
+
+**How diagnostics work in normal use**
+- Every call's trace uploads by itself a few seconds after the call ends, and again with any late events; anything that fails waits on the phone and retries on the next foreground.
+- When a call goes wrong, note the time. The trace for that call (by time, CallSid or caller) plus the `[voice] webhook` and `[voice] routing` server logs give its timeline. A per-call query:
+
+  ```sql
+  select e->>'name' as name,
+    round((e->>'t')::numeric - extract(epoch from ct."startedAt")*1000) as ms,
+    e->'data' as data
+  from "CallTrace" ct, jsonb_array_elements(ct.events::jsonb) e
+  where ct."callSid" = '<CallSid>'   -- or ct."traceId", or a startedAt range
+  order by (e->>'t')::numeric;
+  ```
+
+### Next: toward the native BikeOps Voice Engine
+
+Priorities, in order: reliable incoming calls; immediate two-way audio after answering; reliable outgoing calls; correct ringing and voicemail; consistent termination; a polished native experience. Diagnostics serve these and are not a project of their own.
+
+1. **Watch real calls, cheaply (ongoing).** A periodic server-side summary of the stored traces flags only calls that need a look: connect timeouts, `failed` or `degraded` audio, calls that rang no device, outbound failures. No manual checklist.
+2. **Phase 2 design, then a first engine slice (iOS).** A Swift Expo module that owns PushKit, one `CXProvider`, the Twilio iOS SDK and the audio session (§5.1, §6 Phase 2), behind a build flag so the current path stays as the fallback. First slice: incoming call end to end (push → report → answer → audio → hang-up), with the reusable pure pieces carried over: the lifecycle tracker, audio classifier, trace matching and their tests.
+3. **Phase 3: the BikeOps call screen** on engine state, so ringing, connecting audio and connected are distinct on screen.
+4. **Phase 1 items that still matter fold in where they are cheap:** ranking ring targets within the 10-client cap, and answered-elsewhere behaviour across two devices once a second staff phone is in use.
 
 ### Phase 1: direct ring for BBM (rescoped: BBM is already on direct ring)
 
