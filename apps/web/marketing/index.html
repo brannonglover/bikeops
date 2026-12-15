@@ -6,7 +6,7 @@
     <title>Bike Ops | Bike Repair Software for Bicycle Shops</title>
     <meta
       name="description"
-      content="Bike Ops is bike repair software for bicycle shops—online bookings, mechanic assignment, repair boards, customer messaging, payments, and review follow-ups."
+      content="Bike Ops is bike repair software for bicycle shops—online bookings, a live repair board, estimates customers approve online, invoices with sales tax, inventory, rentals, customer messaging, and payments."
     />
     <link rel="canonical" href="https://bikeops.co/" />
     <meta property="og:type" content="website" />
@@ -14,7 +14,7 @@
     <meta property="og:title" content="Bike Ops | Bike Repair Software for Bicycle Shops" />
     <meta
       property="og:description"
-      content="Manage bicycle repair orders, mechanic rosters, online bookings, customer messaging, payments, and review follow-ups in one shop workspace."
+      content="Manage repair orders, estimates, invoices, parts inventory, bike rentals, customer messaging, and payments in one bike shop workspace."
     />
     <meta property="og:url" content="https://bikeops.co/" />
     <meta property="og:image" content="https://bikeops.co/screenshots/ipad-job-board.png" />
@@ -52,9 +52,9 @@
             "@id": "https://bikeops.co/#software",
             "name": "Bike Ops",
             "applicationCategory": "BusinessApplication",
-            "operatingSystem": "Web, iOS, iPadOS",
+            "operatingSystem": "Web",
             "url": "https://bikeops.co/",
-            "description": "Bike repair software for bicycle shops that need online repair bookings, mechanic assignment, job tracking, customer updates, payments, and reviews.",
+            "description": "Bike repair software for bicycle shops that need online repair bookings, mechanic assignment, job tracking, estimates, invoicing with sales tax, parts inventory, bike rentals, customer updates, payments, and reviews.",
             "offers": {
               "@type": "Offer",
               "price": "39.99",
@@ -174,63 +174,176 @@
     </header>
 
     <main>
-      <section class="hero hero-visual">
-        <div class="hero-backdrop" aria-hidden="true">
-          <img
-            class="hero-slide active"
-            src="/screenshots/seo-hero/job-board.png"
-            alt=""
-            width="2221"
-            height="1392"
-            fetchpriority="high"
-            decoding="async"
-          />
-          <img
-            class="hero-slide"
-            src="/screenshots/seo-hero/job-detail.png"
-            alt=""
-            width="2221"
-            height="1392"
-            loading="lazy"
-            decoding="async"
-          />
-          <img
-            class="hero-slide"
-            src="/screenshots/seo-hero/services.png"
-            alt=""
-            width="2221"
-            height="1392"
-            loading="lazy"
-            decoding="async"
-          />
-          <img
-            class="hero-slide"
-            src="/screenshots/seo-hero/customers.png"
-            alt=""
-            width="2221"
-            height="1392"
-            loading="lazy"
-            decoding="async"
-          />
-          <img
-            class="hero-slide"
-            src="/screenshots/seo-hero/mechanics.png"
-            alt=""
-            width="2221"
-            height="1392"
-            loading="lazy"
-            decoding="async"
-          />
-        </div>
-        <div class="hero-inner">
-          <img class="hero-logo-mark" src="/bike-ops-logo.png" alt="Bike Ops" />
-          <h1>Keep repairs, customers, and payments moving.</h1>
-          <p class="hero-copy">
-            Online booking, a live repair board, and customer updates — built for bike shops.
-          </p>
-          <div class="hero-actions">
-            <a class="button" href="https://app.bikeops.co/signup">Start free trial</a>
-            <a class="button button-secondary" href="/tour">See the product</a>
+      <section class="hero hero-split">
+        <div class="hero-split-inner">
+          <div class="hero-split-copy">
+            <p class="eyebrow">Bike repair software for bicycle shops</p>
+            <h1><span>Stop playing phone tag.</span> <span>Start fixing bikes.</span></h1>
+            <p class="hero-copy">
+              Customers book online, approve estimates from their phone, and pay before pickup—while
+              your whole team sees every bike on one live board—at the counter, on the stand, or from
+              your phone.
+            </p>
+            <div class="hero-actions">
+              <a class="button" href="https://app.bikeops.co/signup">Start free trial</a>
+              <a class="button button-secondary" href="/tour">See the product</a>
+            </div>
+            <ul class="hero-facts">
+              <li>14-day free trial</li>
+              <li>$39.99/mo</li>
+              <li>Every feature included</li>
+              <li>Works on any phone</li>
+            </ul>
+          </div>
+
+          <div class="hd" id="hero-demo" data-step="0" role="img"
+            aria-label="Animated example of the Bike Ops job board. A mechanic sends an estimate and the job moves to Waiting on Customer. The customer approves it from a link, the job goes back to Working On, then to Bike Ready, the customer is texted that the bike is ready, and the card shows Paid once they pay online. A phone beside it shows the same board in the Bike Ops mobile layout, updating in step.">
+            <div class="hd-stage">
+            <div class="hd-window" aria-hidden="true">
+              <div class="hd-sidebar">
+                <img class="hd-logo" src="/bike-ops-logo.png" alt="" />
+                <span class="hd-nav hd-nav-active">Job Board</span>
+                <span class="hd-nav">Waitlist</span>
+                <span class="hd-nav">Archive</span>
+                <span class="hd-nav">Chat</span>
+                <span class="hd-nav">Stats</span>
+                <span class="hd-nav">Customers</span>
+                <span class="hd-nav">Services</span>
+                <span class="hd-nav">Products</span>
+                <span class="hd-nav">Mechanics</span>
+              </div>
+              <div class="hd-main">
+                <div class="hd-header">
+                  <strong>Job Board</strong>
+                  <span class="hd-header-btn">Archive</span>
+                  <span class="hd-header-btn hd-header-btn-primary">New Job</span>
+                </div>
+                <div class="hd-board">
+                <div class="hd-col">
+                  <div class="hd-col-head"><span class="hd-dot hd-dot-amber"></span><span class="hd-col-label">Working On</span><span class="hd-count" data-base="1">1</span></div>
+                  <div class="hd-slot"></div>
+                  <div class="hd-card">
+                    <div class="hd-card-top"><span class="hd-ref">#7C1D</span><span class="hd-delivery">Drop-off</span><span class="hd-initials">PS</span></div>
+                    <div class="hd-title"><b>Cannondale Topstone</b></div>
+                    <small>Hydraulic brake bleed</small>
+                    <small>Mechanic: Sam</small>
+                    <span class="hd-customer">Priya Shah</span>
+                    <small class="hd-date">Drop-off: 12 Dec</small>
+                  </div>
+                </div>
+                <div class="hd-col">
+                  <div class="hd-col-head"><span class="hd-dot hd-dot-violet"></span><span class="hd-col-label">Waiting on Customer</span><span class="hd-count" data-base="1">1</span></div>
+                  <div class="hd-slot"></div>
+                  <div class="hd-card">
+                    <div class="hd-card-top"><span class="hd-ref">#2B90</span><span class="hd-delivery">Drop-off</span><span class="hd-initials">DK</span></div>
+                    <div class="hd-title"><b>Specialized Turbo Vado</b></div>
+                    <small>E-bike service</small>
+                    <small>Mechanic: Alex</small>
+                    <span class="hd-customer">Dan Kim</span>
+                    <small class="hd-date">Drop-off: 11 Dec</small>
+                  </div>
+                </div>
+                <div class="hd-col">
+                  <div class="hd-col-head"><span class="hd-dot hd-dot-green"></span><span class="hd-col-label">Bike Ready</span><span class="hd-count" data-base="1">1</span></div>
+                  <div class="hd-slot"></div>
+                  <div class="hd-card">
+                    <div class="hd-card-top"><span class="hd-ref">#5E31</span><span class="hd-delivery">Drop-off</span><span class="hd-initials">TW</span></div>
+                    <div class="hd-title"><b>Giant Escape 3</b><span class="hd-pill hd-pill-paid">Paid</span></div>
+                    <small>Flat repair</small>
+                    <small>Mechanic: Sam</small>
+                    <span class="hd-customer">Tom Walsh</span>
+                    <small class="hd-date">Drop-off: 12 Dec</small>
+                  </div>
+                </div>
+
+                  <div class="hd-card hd-mover">
+                    <div class="hd-card-top"><span class="hd-ref">#4F2A</span><span class="hd-delivery">Drop-off</span><span class="hd-initials">MG</span></div>
+                    <div class="hd-title"><b>Trek Domane SL 5</b><span class="hd-pill hd-pill-paid">Paid</span></div>
+                    <small class="hd-summary-before">Full tune-up</small>
+                    <small class="hd-summary-after">Full tune-up, Chain replacement</small>
+                    <small>Mechanic: Jordan</small>
+                    <span class="hd-customer">Maria Garcia</span>
+                    <small class="hd-date">Drop-off: 12 Dec</small>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="hd-phone" aria-hidden="true">
+              <div class="hp-screen">
+                <div class="hp-status"><span>9:41</span><i class="hp-island"></i><span class="hp-bars"><i></i><i></i><i></i></span></div>
+                <div class="hp-top">
+                  <img src="/bike-ops-logo.png" alt="" />
+                  <strong>Jobs</strong>
+                  <span class="hp-burger"><i></i><i></i><i></i></span>
+                </div>
+                <div class="hp-list">
+                  <div class="hp-scroll">
+                  <div class="hp-section" data-col="0">
+                    <div class="hp-head"><span class="hd-dot hd-dot-amber"></span><span>Working On</span><span class="hp-count" data-col="0" data-base="1">1</span><svg class="hp-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></div>
+                    <div class="hp-card hp-trek">
+                      <div class="hp-card-title"><svg class="hp-bike" viewBox="0 0 24 24"><circle cx="18.5" cy="17.5" r="3.5"/><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="15" cy="5" r="1"/><path d="M12 17.5V14l-3-3 4-3 2 3h2"/></svg><b>Trek Domane SL 5</b><span class="hd-pill hd-pill-paid hp-paid">Paid</span></div>
+                      <span class="hp-customer">Maria Garcia</span>
+                      <small class="hd-summary-before">Full tune-up</small><small class="hd-summary-after">Full tune-up, Chain replacement</small>
+                      <div class="hp-card-foot"><small>Drop-off 12 Dec</small><span class="hp-chip">Working On</span></div>
+                    </div>
+                    <div class="hp-card">
+                      <div class="hp-card-title"><svg class="hp-bike" viewBox="0 0 24 24"><circle cx="18.5" cy="17.5" r="3.5"/><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="15" cy="5" r="1"/><path d="M12 17.5V14l-3-3 4-3 2 3h2"/></svg><b>Cannondale Topstone</b></div>
+                      <span class="hp-customer">Priya Shah</span>
+                      <small>Hydraulic brake bleed</small>
+                      <div class="hp-card-foot"><small>Drop-off 12 Dec</small><span class="hp-chip">Working On</span></div>
+                    </div>
+                  </div>
+                  <div class="hp-section" data-col="1">
+                    <div class="hp-head"><span class="hd-dot hd-dot-violet"></span><span>Waiting on Customer</span><span class="hp-count" data-col="1" data-base="1">1</span><svg class="hp-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></div>
+                    <div class="hp-card hp-trek">
+                      <div class="hp-card-title"><svg class="hp-bike" viewBox="0 0 24 24"><circle cx="18.5" cy="17.5" r="3.5"/><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="15" cy="5" r="1"/><path d="M12 17.5V14l-3-3 4-3 2 3h2"/></svg><b>Trek Domane SL 5</b><span class="hd-pill hd-pill-paid hp-paid">Paid</span></div>
+                      <span class="hp-customer">Maria Garcia</span>
+                      <small class="hd-summary-before">Full tune-up</small><small class="hd-summary-after">Full tune-up, Chain replacement</small>
+                      <div class="hp-card-foot"><small>Drop-off 12 Dec</small><span class="hp-chip">Waiting on Customer</span></div>
+                    </div>
+                    <div class="hp-card">
+                      <div class="hp-card-title"><svg class="hp-bike" viewBox="0 0 24 24"><circle cx="18.5" cy="17.5" r="3.5"/><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="15" cy="5" r="1"/><path d="M12 17.5V14l-3-3 4-3 2 3h2"/></svg><b>Specialized Turbo Vado</b></div>
+                      <span class="hp-customer">Dan Kim</span>
+                      <small>E-bike service</small>
+                      <div class="hp-card-foot"><small>Drop-off 12 Dec</small><span class="hp-chip">Waiting on Customer</span></div>
+                    </div>
+                  </div>
+                  <div class="hp-section" data-col="2">
+                    <div class="hp-head"><span class="hd-dot hd-dot-green"></span><span>Bike Ready</span><span class="hp-count" data-col="2" data-base="1">1</span><svg class="hp-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></div>
+                    <div class="hp-card hp-trek">
+                      <div class="hp-card-title"><svg class="hp-bike" viewBox="0 0 24 24"><circle cx="18.5" cy="17.5" r="3.5"/><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="15" cy="5" r="1"/><path d="M12 17.5V14l-3-3 4-3 2 3h2"/></svg><b>Trek Domane SL 5</b><span class="hd-pill hd-pill-paid hp-paid">Paid</span></div>
+                      <span class="hp-customer">Maria Garcia</span>
+                      <small class="hd-summary-before">Full tune-up</small><small class="hd-summary-after">Full tune-up, Chain replacement</small>
+                      <div class="hp-card-foot"><small>Drop-off 12 Dec</small><span class="hp-chip">Bike Ready</span></div>
+                    </div>
+                    <div class="hp-card">
+                      <div class="hp-card-title"><svg class="hp-bike" viewBox="0 0 24 24"><circle cx="18.5" cy="17.5" r="3.5"/><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="15" cy="5" r="1"/><path d="M12 17.5V14l-3-3 4-3 2 3h2"/></svg><b>Giant Escape 3</b><span class="hd-pill hd-pill-paid">Paid</span></div>
+                      <span class="hp-customer">Tom Walsh</span>
+                      <small>Flat repair</small>
+                      <div class="hp-card-foot"><small>Drop-off 12 Dec</small><span class="hp-chip">Bike Ready</span></div>
+                    </div>
+                  </div>
+                  </div>
+                </div>
+                <div class="hp-tabs">
+                  <span class="hp-tab hp-tab-active"><svg viewBox="0 0 24 24"><path d="m15 12-8.5 8.5a2.12 2.12 0 1 1-3-3L12 9"/><path d="M17.64 15 22 10.64"/><path d="m20.91 11.7-1.25-1.25a2.4 2.4 0 0 1 0-3.4l-2-2a6 6 0 0 0-4.25-1.77H11l.92.82A6.18 6.18 0 0 1 14 8.6V10l2 2h1.17a2.4 2.4 0 0 1 1.7.7l1.25 1.25"/></svg>Jobs</span>
+                  <span class="hp-tab"><svg viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>Chat</span>
+                  <span class="hp-tab"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>Customers</span>
+                  <span class="hp-tab"><svg viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>Services</span>
+                </div>
+              </div>
+            </div>
+            </div>
+
+            <div class="hd-captions" aria-hidden="true">
+              <p data-for="0">Mid tune-up, Jordan spots a worn chain on Maria’s Trek.</p>
+              <p data-for="1">Jordan sends a $38 estimate. Maria gets it by text and email, and the job moves to Waiting on Customer.</p>
+              <p data-for="2">Maria approves the chain from the link. It goes on the bill and the job returns to Working On.</p>
+              <p data-for="3">Marked Bike Ready. Maria gets a text: “Good news! Your Trek Domane SL 5 is ready for pickup.”</p>
+              <p data-for="4">Maria pays $135.89 from the bill link, and the card shows Paid.</p>
+              <span class="hd-progress"><i data-for="0"></i><i data-for="1"></i><i data-for="2"></i><i data-for="3"></i><i data-for="4"></i></span>
+            </div>
           </div>
         </div>
       </section>
@@ -248,8 +361,182 @@
         </div>
         <div>
           <span class="stat">03</span>
+          <strong>Quote and bill</strong>
+          <p>Send estimates customers approve item by item, then bill with sales tax, discounts, and parts pulled from stock.</p>
+        </div>
+        <div>
+          <span class="stat">04</span>
           <strong>Customers stay updated</strong>
           <p>Send email, SMS, payment links, status pages, reminders, and review requests.</p>
+        </div>
+      </section>
+
+      <section class="section spotlight-section" aria-labelledby="spotlight-heading">
+        <div class="section-heading">
+          <p class="eyebrow">See it in action</p>
+          <h2 id="spotlight-heading">The whole service department, on one screen.</h2>
+          <p>
+            Bike Ops replaces the whiteboard, the ticket spike, and the phone tag with one workspace
+            your whole team shares.
+          </p>
+        </div>
+
+        <div class="spotlight">
+          <div class="spotlight-copy">
+            <p class="eyebrow">Job board</p>
+            <h3>Know what’s on every stand.</h3>
+            <p>
+              Every bike moves through clear stages—pending approval, booked in, received, working on,
+              waiting on parts, ready, and completed. Drag a card to move it, assign a mechanic, and
+              filter to what’s unpaid.
+            </p>
+            <ul class="check-list">
+              <li>Updates appear for the whole team without refreshing</li>
+              <li>Multi-bike jobs, with the bike you’re working on marked</li>
+              <li>Unpaid jobs stay visible so bikes don’t leave unpaid</li>
+            </ul>
+          </div>
+          <figure class="spotlight-media">
+            <img src="/screenshots/seo-hero/job-board.png" alt="Bike Ops job board with repair jobs in stage columns" width="2221" height="1392" loading="lazy" decoding="async" />
+          </figure>
+        </div>
+
+        <div class="spotlight spotlight-reverse">
+          <div class="spotlight-copy">
+            <p class="eyebrow">Estimates and invoices</p>
+            <h3>Get the yes without the phone call.</h3>
+            <p>
+              Found a worn chain mid-service? Add it to an estimate and send it. The customer
+              approves or declines each item from their phone, and approved work goes straight onto
+              the bill—with your sales tax, any discount, and parts taken out of stock.
+            </p>
+            <ul class="check-list">
+              <li>Per-bike estimates on multi-bike jobs</li>
+              <li>Card, Apple Pay, Google Pay, payment links, and cash</li>
+              <li>Full or partial refunds from the invoice</li>
+            </ul>
+          </div>
+          <figure class="spotlight-media">
+            <img src="/screenshots/seo-hero/job-detail.png" alt="Bike Ops job detail with services, bikes, and invoice" width="2221" height="1392" loading="lazy" decoding="async" />
+          </figure>
+        </div>
+
+        <div class="spotlight">
+          <div class="spotlight-copy">
+            <p class="eyebrow">Customers and bikes</p>
+            <h3>Every customer, every bike, every repair.</h3>
+            <p>
+              Keep contact details, consent, and each customer’s bikes—make, model, year, and photos—
+              with their full repair history. Bring your existing list over from CSV or Excel and
+              merge duplicates as you go.
+            </p>
+            <ul class="check-list">
+              <li>Chat, SMS, and email that stay with the job</li>
+              <li>A status page customers check instead of calling</li>
+              <li>Review requests sent after pickup</li>
+            </ul>
+          </div>
+          <figure class="spotlight-media">
+            <img src="/screenshots/seo-hero/customers.png" alt="Bike Ops customer list with bikes and contact details" width="2221" height="1392" loading="lazy" decoding="async" />
+          </figure>
+        </div>
+      </section>
+
+      <section class="mid-cta" aria-label="Start a free trial">
+        <div>
+          <p class="eyebrow">14-day free trial</p>
+          <h2>Set up your shop in an afternoon.</h2>
+        </div>
+        <a class="button" href="https://app.bikeops.co/signup">Start free trial</a>
+      </section>
+
+      <section class="section" aria-labelledby="features-heading">
+        <div class="section-heading">
+          <p class="eyebrow">Everything included</p>
+          <h2 id="features-heading">One price. Every feature.</h2>
+          <p>No add-ons to unlock. Turn on what your shop uses and switch off what it doesn’t.</p>
+        </div>
+        <div class="feature-grid">
+          <article>
+            <h3>Online booking and waitlist</h3>
+            <p>A booking page on your own subdomain, or a widget on your website. Set a cap on active bikes and overflow goes to a waitlist.</p>
+          </article>
+          <article>
+            <h3>Customer messaging</h3>
+            <p>Chat, SMS, and email in one thread per customer, with automatic updates as the bike moves through the shop.</p>
+          </article>
+          <article>
+            <h3>Pickup and delivery</h3>
+            <p>Offer collection within a radius you set, with separate fees for regular bikes and e-bikes.</p>
+          </article>
+          <article>
+            <h3>Parts inventory</h3>
+            <p>Stock comes down as parts go on jobs. Price from cost plus your markup and get an alert when it’s time to reorder.</p>
+          </article>
+          <article>
+            <h3>Bike rentals</h3>
+            <p>Manage a rental fleet, rates by duration, add-ons, and reservations through check-out and check-in.</p>
+          </article>
+          <article>
+            <h3>Reviews and stats</h3>
+            <p>Ask happy customers for a Google or Yelp review, and track bikes, revenue, turnaround, and retention.</p>
+          </article>
+        </div>
+        <p class="section-link"><a href="/tour">Take the product tour →</a></p>
+      </section>
+
+      <section class="section workflow-section" aria-labelledby="why-heading">
+        <div class="section-heading">
+          <p class="eyebrow">Why shops switch</p>
+          <h2 id="why-heading">Less time on the phone. More bikes out the door.</h2>
+        </div>
+        <div class="workflow-list">
+          <article>
+            <span class="stat">01</span>
+            <div>
+              <h3>Fewer “is my bike ready?” calls</h3>
+              <p>Customers get updates as the job moves and can check a status page, including their place in the queue, any time.</p>
+            </div>
+          </article>
+          <article>
+            <span class="stat">02</span>
+            <div>
+              <h3>No more chasing approvals</h3>
+              <p>Estimates go out by text and email, and customers approve them themselves. The job picks up where it left off.</p>
+            </div>
+          </article>
+          <article>
+            <span class="stat">03</span>
+            <div>
+              <h3>Nothing slips through the cracks</h3>
+              <p>Every booking, message, part, and payment is tied to the job, so anyone at the counter can answer a customer.</p>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section class="section faq-section" aria-labelledby="faq-heading">
+        <div class="section-heading">
+          <p class="eyebrow">Questions</p>
+          <h2 id="faq-heading">Common questions.</h2>
+        </div>
+        <div class="faq-grid">
+          <article>
+            <h3>How much does it cost?</h3>
+            <p>$39.99 a month after a 14-day free trial, with every feature included.</p>
+          </article>
+          <article>
+            <h3>Can I bring my existing customers?</h3>
+            <p>Yes. Import customers, services, and products from CSV or Excel, and match the columns on the way in.</p>
+          </article>
+          <article>
+            <h3>Do customers need an account?</h3>
+            <p>No. Customers open chat, status, and payment pages from links your shop sends—no app or password.</p>
+          </article>
+          <article>
+            <h3>Does it work on a phone or tablet?</h3>
+            <p>Yes. Open Bike Ops in your phone’s browser and you get a layout built for it: the job board as a list you can scroll, compact job cards, and tabs along the bottom. Native iPhone and iPad apps for staff are coming soon.</p>
+          </article>
         </div>
       </section>
 
@@ -282,27 +569,86 @@
 
     <script>
       (function () {
-        var slides = document.querySelectorAll('.hero-slide');
-        if (slides.length < 2) return;
+        var demo = document.getElementById("hero-demo");
+        if (!demo) return;
 
-        var current = 0;
-        var interval = 5000;
+        // Each step sets data-step; the CSS draws that moment of the story and
+        // shows its caption. Only what the real board shows appears inside the
+        // window: stage moves, the service summary and the Paid badge.
+        var timeline = [
+          [0, 2800],
+          [1, 3600],
+          [2, 3600],
+          [3, 3800],
+          [4, 3600],
+        ];
 
-        function next() {
-          slides[current].classList.remove('active');
-          current = (current + 1) % slides.length;
-          slides[current].classList.add('active');
+        var index = 0;
+        var timer = null;
+
+        // Which column the moving job is in at each step, so the counts match.
+        var moverColumn = [0, 1, 0, 2, 2];
+        var counts = demo.querySelectorAll(".hd-count");
+        var phoneCounts = demo.querySelectorAll(".hp-count");
+
+        // Scroll the phone's list so the moving job's section is in view, as a
+        // person would on the real phone layout.
+        var phoneList = demo.querySelector(".hp-list");
+        var phoneScroll = demo.querySelector(".hp-scroll");
+
+        function scrollPhoneTo(col) {
+          if (!phoneList || !phoneScroll) return;
+          var section = phoneScroll.querySelector('.hp-section[data-col="' + col + '"]');
+          var max = Math.max(0, phoneScroll.offsetHeight - phoneList.clientHeight);
+          var y = section ? Math.min(max, section.offsetTop) : 0;
+          phoneScroll.style.transform = "translateY(" + -y + "px)";
         }
 
-        var timer = setInterval(next, interval);
-
-        document.addEventListener('visibilitychange', function () {
-          if (document.hidden) {
-            clearInterval(timer);
-          } else {
-            timer = setInterval(next, interval);
+        function run() {
+          var entry = timeline[index];
+          demo.setAttribute("data-step", String(entry[0]));
+          for (var i = 0; i < counts.length; i++) {
+            var base = Number(counts[i].getAttribute("data-base"));
+            counts[i].textContent = String(base + (moverColumn[entry[0]] === i ? 1 : 0));
           }
-        });
+          for (var j = 0; j < phoneCounts.length; j++) {
+            var col = Number(phoneCounts[j].getAttribute("data-col"));
+            var start = Number(phoneCounts[j].getAttribute("data-base"));
+            phoneCounts[j].textContent = String(start + (moverColumn[entry[0]] === col ? 1 : 0));
+          }
+          scrollPhoneTo(moverColumn[entry[0]]);
+          timer = setTimeout(function () {
+            index = (index + 1) % timeline.length;
+            run();
+          }, entry[1]);
+        }
+
+        function start() {
+          if (timer) return;
+          run();
+        }
+
+        function stop() {
+          clearTimeout(timer);
+          timer = null;
+        }
+
+        var inView = true;
+
+        function update() {
+          inView && !document.hidden ? start() : stop();
+        }
+
+        if ("IntersectionObserver" in window) {
+          new IntersectionObserver(function (entries) {
+            inView = entries[0].isIntersecting;
+            update();
+          }).observe(demo);
+        } else {
+          update();
+        }
+
+        document.addEventListener("visibilitychange", update);
       })();
     </script>
 
