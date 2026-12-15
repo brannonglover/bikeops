@@ -6,7 +6,7 @@ import { useStaffChatWaitingCount } from "@/contexts/StaffChatAttentionContext";
 import { useStaffWaitlistWaitingCount } from "@/contexts/StaffWaitlistAttentionContext";
 import { useAppFeatures } from "@/contexts/AppFeaturesContext";
 
-const NAV_LINKS = [
+export const NAV_LINKS = [
   { href: "/calendar", label: "Job Board" },
   { href: "/waitlist", label: "Waitlist" },
   { href: "/held-bookings", label: "Held Bookings" },

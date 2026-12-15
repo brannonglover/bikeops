@@ -5,7 +5,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { Suspense, useState, useEffect } from "react";
 import { signOut, useSession } from "next-auth/react";
 import { clearAllCachedMessages } from "@/lib/chat-message-store";
-import { SidebarNav } from "@/components/SidebarNav";
+import { NAV_LINKS, SidebarNav } from "@/components/SidebarNav";
+import { MobileTabBar } from "@/components/MobileTabBar";
 import { CustomerMobileNav } from "@/components/CustomerMobileNav";
 import { StaffBoardSyncProvider } from "@/contexts/StaffBoardSyncContext";
 import { StaffChatAttentionProvider } from "@/contexts/StaffChatAttentionContext";
@@ -212,6 +213,12 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
   const isStaffWaitlistPage = pathname === "/waitlist";
   const isJobBoardPage = pathname === "/calendar";
   const isFullBleedStaffMain = isJobBoardPage || isStaffChatPage;
+  const mobileTitle =
+    pathname === "/calendar"
+      ? "Jobs"
+      : pathname?.startsWith("/settings")
+        ? "Settings"
+        : NAV_LINKS.find((l) => pathname?.startsWith(l.href))?.label;
   return (
     <AppFeaturesProvider>
       <FeatureRedirector />
@@ -219,29 +226,28 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
       <StaffWaitlistAttentionProvider syncEnabled={!isStaffWaitlistPage}>
       <StaffChatAttentionProvider syncEnabled={!isStaffChatPage}>
         <div className="flex min-h-screen flex-1 min-w-0 bg-staff-canvas">
-          {/* Mobile header bar - safe area spacer then centered content bar */}
-          <header className="md:hidden flex-shrink-0 fixed top-0 left-0 right-0 z-40 flex flex-col bg-slate-700 border-b border-slate-600/50">
-            <div className="h-[env(safe-area-inset-top,0px)]" aria-hidden />
-            <div className="min-h-[4rem] py-3 flex items-center justify-between px-4">
+          {/* Mobile header - mirrors the native app: logo left, page title centred, menu right */}
+          <header className="md:hidden fixed top-0 left-0 right-0 z-40 border-b border-surface-border bg-surface pt-[env(safe-area-inset-top,0px)]">
+            <div className="relative flex h-14 items-center justify-between px-4">
+              <Link href="/calendar" className="flex h-full items-center" onClick={() => setMobileMenuOpen(false)}>
+                <BrandLogo width={240} height={120} className="h-9 w-auto max-w-[6.5rem] object-contain" />
+              </Link>
+              {mobileTitle && (
+                <h1 className="pointer-events-none absolute inset-x-28 truncate text-center text-[17px] font-bold text-text-heading">
+                  {mobileTitle}
+                </h1>
+              )}
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(true)}
-                className="p-2 -ml-2 rounded-lg text-white hover:bg-slate-600/50 transition-colors touch-manipulation"
+                className="p-2 -mr-2 rounded-lg text-text-heading hover:bg-subtle-bg transition-colors touch-manipulation"
                 aria-label="Open menu"
+                aria-expanded={mobileMenuOpen}
               >
                 <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
                 </svg>
               </button>
-              <Link href="/" className="flex items-center justify-center flex-1 min-w-0" onClick={() => setMobileMenuOpen(false)}>
-                <BrandLogo
-                  width={320}
-                  height={160}
-                  className="h-12 w-auto object-contain"
-                  defaultSrc="/bike-ops-logo-white.png"
-                />
-              </Link>
-              <div className="w-10 flex-shrink-0" aria-hidden />
             </div>
           </header>
 
@@ -258,15 +264,15 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
           {/* Sidebar - fixed on desktop so it stays put when scrolling; overlay on mobile when open */}
           <aside
             className={`
-          fixed inset-y-0 left-0 z-50
-          w-64 md:w-72
+          fixed inset-y-0 right-0 z-50 md:right-auto md:left-0
+          w-72 max-w-[85vw]
           md:left-3 md:top-3 md:bottom-3 md:h-auto md:min-h-0 md:rounded-3xl
           border-r border-slate-600/50 md:border-0
           bg-slate-800/95 backdrop-blur-md shadow-float md:ring-1 md:ring-white/[0.07] flex flex-col
           transform transition-transform duration-200 ease-out
           md:transform-none
-          pt-[env(safe-area-inset-top,0px)] md:pt-0
-          ${mobileMenuOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"}
+          pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] md:pt-0 md:pb-0
+          ${mobileMenuOpen ? "translate-x-0" : "translate-x-full !shadow-none md:translate-x-0 md:!shadow-float"}
         `}
           >
             <div className="p-4 py-5 md:py-4 border-b border-slate-600/50 flex items-center justify-between md:justify-center">
@@ -293,8 +299,10 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
                 </svg>
               </button>
             </div>
-            <SidebarNav onNavigate={() => setMobileMenuOpen(false)} />
-            <div className="flex-1" />
+            {/* Scrolls when the links don't fit (every phone, short laptop screens) */}
+            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain scrollbar-autohide">
+              <SidebarNav onNavigate={() => setMobileMenuOpen(false)} />
+            </div>
             <VersionUpdateBanner />
             <div className="p-2 border-t border-slate-600/50 flex items-center gap-1">
               <button
@@ -325,18 +333,23 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
 
           {/* Main content - offset for mobile header; left margin on desktop for fixed sidebar.
               Desktop insets match the sidebar (top-3 / bottom-3) so the content panel lines up. */}
-          <main className="flex h-dvh flex-1 min-w-0 flex-col overflow-hidden p-4 pt-[calc(5.5rem+env(safe-area-inset-top,0px))] sm:p-6 md:ml-[calc(0.75rem+18rem+1rem)] md:mr-3 md:mt-3 md:mb-3 md:h-[calc(100dvh-1.5rem)] md:p-0">
+          <main
+            className={`flex flex-1 min-w-0 flex-col px-4 sm:px-6 pt-[calc(4.5rem+env(safe-area-inset-top,0px))] pb-[calc(4.75rem+env(safe-area-inset-bottom,0px))] md:ml-[calc(0.75rem+18rem+1rem)] md:mr-3 md:mt-3 md:mb-3 md:h-[calc(100dvh-1.5rem)] md:min-h-0 md:overflow-hidden md:p-0 ${
+              isStaffChatPage ? "h-dvh overflow-hidden" : "min-h-dvh"
+            }`}
+          >
             <BillingGuard />
             <div
               className={
                 isFullBleedStaffMain
                   ? "flex min-h-0 flex-1 flex-col"
-                  : "flex min-h-0 flex-1 flex-col overflow-auto scrollbar-autohide rounded-3xl bg-white p-5 shadow-float ring-1 ring-black/[0.04] dark:bg-surface dark:ring-white/[0.06] sm:p-6"
+                  : "flex flex-1 flex-col md:min-h-0 md:overflow-auto scrollbar-autohide md:rounded-3xl md:bg-white md:p-6 md:shadow-float md:ring-1 md:ring-black/[0.04] md:dark:bg-surface md:dark:ring-white/[0.06]"
               }
             >
               {children}
             </div>
           </main>
+          <MobileTabBar />
         </div>
       </StaffChatAttentionProvider>
       </StaffWaitlistAttentionProvider>
