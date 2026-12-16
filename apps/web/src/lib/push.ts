@@ -133,6 +133,12 @@ export interface PushPayload {
    * every repeat and the device shows one notification that keeps refreshing.
    */
   collapseKey?: string;
+  /**
+   * The number on the app icon once this arrives. iOS only changes the icon
+   * badge from a push that carries one, so leaving it out keeps whatever
+   * number the app last set — stale until someone opens the app.
+   */
+  badge?: number;
 }
 
 /** The fields Expo sends, with the defaults every ordinary notification uses. */
@@ -142,6 +148,7 @@ function toExpoMessage(payload: PushPayload): Omit<ExpoPushMessage, "to"> {
     body: payload.body,
     data: payload.data,
     sound: payload.sound ?? "default",
+    ...(payload.badge !== undefined ? { badge: payload.badge } : {}),
     ...(payload.channelId ? { channelId: payload.channelId } : {}),
     ...(payload.priority ? { priority: payload.priority } : {}),
     ...(payload.interruptionLevel
@@ -179,6 +186,41 @@ export async function sendPushToCustomer(
   );
 }
 
+/**
+ * The staff app's icon badge: inbox threads whose newest message is an unread
+ * one from the customer, plus jobs waiting on approval. Must count the same
+ * things as getStaffBadgeCount in the staff app (src/hooks/useNotifications.ts),
+ * which replaces this number the moment the app is opened.
+ */
+export async function getStaffBadgeCount(shopId: string): Promise<number> {
+  const [conversations, pendingApprovals] = await Promise.all([
+    prisma.conversation.findMany({
+      where: { shopId, archived: false, jobId: null },
+      orderBy: { updatedAt: "desc" },
+      take: 200,
+      select: {
+        staffLastReadAt: true,
+        messages: {
+          orderBy: { createdAt: "desc" },
+          take: 1,
+          select: { sender: true, createdAt: true },
+        },
+      },
+    }),
+    prisma.job.count({
+      where: { shopId, archivedAt: null, stage: "PENDING_APPROVAL" },
+    }),
+  ]);
+
+  const unread = conversations.filter((c) => {
+    const last = c.messages[0];
+    if (!last || last.sender !== "CUSTOMER") return false;
+    return !c.staffLastReadAt || last.createdAt > c.staffLastReadAt;
+  }).length;
+
+  return unread + pendingApprovals;
+}
+
 export async function sendPushToAllStaff(shopId: string, payload: PushPayload): Promise<void> {
   const records = await prisma.pushToken.findMany({
     where: { shopId, userId: { not: null } },
@@ -192,8 +234,14 @@ export async function sendPushToAllStaff(shopId: string, payload: PushPayload): 
   console.log(
     `[push] sending "${payload.title}" to ${records.length} staff device(s) in shop ${shopId}`
   );
+  // A call's ring repeats every few seconds and changes nothing the badge
+  // counts, so it keeps the number already on the icon.
+  const isCall = payload.data?.type === "incoming_call";
+  const badge =
+    payload.badge ??
+    (isCall ? undefined : await getStaffBadgeCount(shopId).catch(() => undefined));
   await sendPushToTokens(
     records.map((r) => r.token),
-    toExpoMessage(payload)
+    toExpoMessage({ ...payload, badge })
   );
 }
