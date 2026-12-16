@@ -107,6 +107,30 @@ describe("sales tax and discounts", { skip: !ENABLED && "set RUN_CATALOG_DB_TEST
     assert.equal(Number(paid[0].amount), 103.3);
   });
 
+  it("cash records the amount received, and only a full balance marks the job paid", async () => {
+    await setShopTax({ salesTaxRatePercent: 8.25, taxServices: false, taxProducts: true });
+    const id = await newJob();
+    const cash = (body: unknown) =>
+      cashRoute.POST(request("POST", `/api/jobs/${id}/payments/record-cash`, { host: S.host, as: S, body }), params(id));
+
+    assert.equal((await cash({ amount: 0 })).status, 400);
+    assert.equal((await cash({ amount: 103.31 })).status, 400, "more than the $103.30 owed");
+
+    let res = await cash({ amount: 50 });
+    assert.equal(res.status, 200, await res.clone().text());
+    let row = await prisma.job.findUniqueOrThrow({ where: { id } });
+    assert.equal(row.paymentStatus, "PENDING");
+
+    res = await cash({ amount: 53.3 });
+    assert.equal(res.status, 200, await res.clone().text());
+    row = await prisma.job.findUniqueOrThrow({ where: { id } });
+    assert.equal(row.paymentStatus, "PAID");
+    const amounts = (await prisma.payment.findMany({ where: { jobId: id }, orderBy: { createdAt: "asc" } })).map((p) =>
+      Number(p.amount)
+    );
+    assert.deepEqual(amounts, [50, 53.3]);
+  });
+
   it("changing the rate updates unpaid open jobs but never a paid one", async () => {
     await setShopTax({ salesTaxRatePercent: 5, taxServices: true, taxProducts: true });
     const unpaid = await newJob();

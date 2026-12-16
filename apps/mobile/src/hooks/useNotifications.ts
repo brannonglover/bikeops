@@ -31,7 +31,7 @@ import {
   jobsQueryKey,
   prefetchStaffHomeData,
 } from "@/lib/staff-queries";
-import { type Conversation } from "@/lib/types";
+import { type Conversation, type Job } from "@/lib/types";
 import type { QueryClient } from "@tanstack/react-query";
 
 export { CUSTOMER_MESSAGES_QUERY_KEY };
@@ -51,6 +51,23 @@ function hasUnreadStaffMessage(conv: Conversation): boolean {
   return new Date(lastMsg.createdAt) > new Date(conv.staffLastReadAt);
 }
 
+function staffBadgeCountFrom(
+  conversations: Conversation[] | undefined,
+  jobs: Job[] | undefined
+): number {
+  const unreadConversations = conversations
+    ? conversations.filter(hasUnreadStaffMessage).length
+    : 0;
+  const pendingApprovals = jobs
+    ? jobs.filter((job) => job.stage === "PENDING_APPROVAL").length
+    : 0;
+  return unreadConversations + pendingApprovals;
+}
+
+/**
+ * Keep in step with getStaffBadgeCount in the web app's lib/push.ts, which
+ * sets this number on pushes that arrive while the app is closed.
+ */
 async function getStaffBadgeCount(queryClient: QueryClient): Promise<number> {
   const [conversationsResult, jobsResult] = await Promise.allSettled([
     queryClient.fetchQuery({
@@ -63,16 +80,10 @@ async function getStaffBadgeCount(queryClient: QueryClient): Promise<number> {
     }),
   ]);
 
-  const unreadConversations =
-    conversationsResult.status === "fulfilled"
-      ? conversationsResult.value.filter(hasUnreadStaffMessage).length
-      : 0;
-  const pendingApprovals =
-    jobsResult.status === "fulfilled"
-      ? jobsResult.value.filter((job) => job.stage === "PENDING_APPROVAL").length
-      : 0;
-
-  return unreadConversations + pendingApprovals;
+  return staffBadgeCountFrom(
+    conversationsResult.status === "fulfilled" ? conversationsResult.value : undefined,
+    jobsResult.status === "fulfilled" ? jobsResult.value : undefined
+  );
 }
 
 export function useNotifications() {
@@ -222,6 +233,47 @@ export function useNotifications() {
     const sub = Linking.addEventListener("url", handleUrl);
     return () => sub.remove();
   }, [role, router]);
+
+  // Follow the inbox and jobs as they change in the cache, so reading a thread
+  // or approving a job updates the icon right away instead of on the next
+  // timer tick. Opening an unread thread marks it read on the server, but
+  // nothing updates the cached inbox, so refetch it once for that message.
+  const refreshedUnread = useRef(new Set<string>());
+  useEffect(() => {
+    if (role !== "staff") return;
+
+    const cache = queryClient.getQueryCache();
+    return cache.subscribe((event) => {
+      if (event.type !== "updated" || event.action.type !== "success") return;
+      const [root, conversationId] = event.query.queryKey as unknown[];
+
+      if (root === conversationsQueryKey[0] || root === jobsQueryKey[0]) {
+        const conversations =
+          queryClient.getQueryData<Conversation[]>(conversationsQueryKey);
+        const jobs = queryClient.getQueryData<Job[]>(jobsQueryKey);
+        if (conversations || jobs) {
+          void setBadgeCount(staffBadgeCountFrom(conversations, jobs));
+        }
+        return;
+      }
+
+      if (root === "messages" && typeof conversationId === "string") {
+        const conv = queryClient
+          .getQueryData<Conversation[]>(conversationsQueryKey)
+          ?.find((c) => c.id === conversationId);
+        if (!conv || !hasUnreadStaffMessage(conv)) return;
+        const lastId = lastConversationMessage(conv)?.id ?? "";
+        const key = `${conversationId}:${lastId}`;
+        if (refreshedUnread.current.has(key)) return;
+        refreshedUnread.current.add(key);
+        void queryClient.fetchQuery({
+          queryKey: conversationsQueryKey,
+          queryFn: fetchStaffConversations,
+          staleTime: 0,
+        });
+      }
+    });
+  }, [role, queryClient]);
 
   useEffect(() => {
     if (!role) return;

@@ -162,6 +162,14 @@ export interface Job {
   paymentStatus: PaymentStatus;
   /** Sum of successful payments applied toward the job total (excludes card processing surcharge). */
   totalPaid?: number;
+  /** Sales tax and discount settings; absent from older servers (treated as none). */
+  taxRatePercent?: string | number | null;
+  taxServices?: boolean | null;
+  taxProducts?: boolean | null;
+  taxExempt?: boolean | null;
+  discountType?: "AMOUNT" | "PERCENT" | null;
+  discountValue?: string | number | null;
+  discountReason?: string | null;
   jobServices: JobService[];
   jobProducts: JobProduct[];
   createdAt: string;

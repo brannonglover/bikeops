@@ -47,13 +47,15 @@ export default function Index() {
       });
     }
 
-    // Route to the role home immediately — don't hold the bike loader open
-    // while we inspect the last notification response.
-    setLaunchRoute(defaultRouteForRole(role));
-
+    // Decide the destination before redirecting: <Redirect> fires once and
+    // this screen unmounts, so a route chosen after it is lost. The lookup
+    // is a local call, but cap it so a slow one can't hold the loader open.
     let cancelled = false;
     (async () => {
-      const response = await Notifications.getLastNotificationResponseAsync();
+      const response = await Promise.race([
+        Notifications.getLastNotificationResponseAsync().catch(() => null),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 750)),
+      ]);
       const data = response
         ? normalizeNotificationData(response.notification.request.content.data)
         : null;
@@ -62,14 +64,15 @@ export default function Index() {
       }
       const notificationRoute = data ? routeForNotification(data, role) : null;
 
+      // Warm the chat in the background; the chat screen fetches anyway.
       if (data?.type === "new_message") {
-        await prefetchChatForNotification(queryClient, role, data, {
+        void prefetchChatForNotification(queryClient, role, data, {
           body: response?.notification.request.content.body ?? null,
         });
       }
 
-      if (!cancelled && notificationRoute) {
-        setLaunchRoute(notificationRoute);
+      if (!cancelled) {
+        setLaunchRoute(notificationRoute ?? defaultRouteForRole(role));
       }
     })();
 
