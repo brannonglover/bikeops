@@ -302,7 +302,8 @@ html.dark .bg-indigo-50 {
 html.dark .bg-blue-50 {
   background-color: rgba(59, 130, 246, 0.12);
 }
-html.dark .bg-violet-50 {
+html.dark .bg-violet-50,
+html.dark .bg-violet-50\/50 {
   background-color: rgba(139, 92, 246, 0.12);
 }
 html.dark .bg-yellow-50 {
@@ -420,6 +421,9 @@ html.dark .text-blue-900 {
 }
 html.dark .text-violet-800 {
   color: #c4b5fd;
+}
+html.dark .text-violet-900 {
+  color: #ddd6fe;
 }
 html.dark .text-yellow-800 {
   color: #fde047;
@@ -570,6 +574,12 @@ html.dark .border-blue-200 {
 }
 html.dark .border-violet-200 {
   border-color: rgba(139, 92, 246, 0.3);
+}
+html.dark .border-violet-100 {
+  border-color: rgba(139, 92, 246, 0.2);
+}
+html.dark .divide-violet-100 > :not([hidden]) ~ :not([hidden]) {
+  border-color: rgba(139, 92, 246, 0.2);
 }
 html.dark .border-yellow-200 {
   border-color: rgba(234, 179, 8, 0.3);
