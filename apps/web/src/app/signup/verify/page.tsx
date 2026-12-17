@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, Loader2, XCircle } from "lucide-react";
 import { useEffect, useState } from "react";
+import { trackSignupCompleted, trackSignupFailed } from "@/lib/signup-tracking";
 
 type VerifyState =
   | { status: "loading" }
@@ -47,7 +48,12 @@ export default function SignupVerifyPage() {
 
         if (!response.ok) {
           setState({ status: "error", code: data?.error ?? "invalid" });
+          trackSignupFailed("verify", data?.error ?? "invalid");
           return;
+        }
+
+        if (data.shop?.id) {
+          trackSignupCompleted({ id: data.shop.id, subdomain: data.shop.subdomain });
         }
 
         setState({

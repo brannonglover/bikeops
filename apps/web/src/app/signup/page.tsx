@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Mail } from "lucide-react";
 import { FormEvent, useMemo, useState } from "react";
+import { trackSignupFailed, trackSignupSubmitted } from "@/lib/signup-tracking";
 
 const ROOT_DOMAIN = process.env.NEXT_PUBLIC_ROOT_DOMAIN ?? "bikeops.co";
 
@@ -63,12 +64,15 @@ export default function SignupPage() {
       const data = await response.json();
       if (!response.ok) {
         setError(data?.error ?? "Could not create your shop.");
+        trackSignupFailed("submit", String(response.status));
         return;
       }
+      trackSignupSubmitted(subdomain);
       setPendingEmail(data.email ?? email);
       setPendingSubdomain(subdomain);
     } catch {
       setError("Could not create your shop. Please try again.");
+      trackSignupFailed("submit", "network");
     } finally {
       setLoading(false);
     }
