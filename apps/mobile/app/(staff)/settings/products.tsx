@@ -9,6 +9,9 @@ import {
   Modal,
   Image,
   StyleSheet,
+  KeyboardAvoidingView,
+  ScrollView,
+  Platform,
 } from "react-native";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Ionicons } from "@expo/vector-icons";
@@ -386,7 +389,10 @@ export default function ProductsScreen() {
         presentationStyle="pageSheet"
         onRequestClose={closeModal}
       >
-        <View style={styles.modalContainer}>
+        <KeyboardAvoidingView
+          style={styles.modalContainer}
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+        >
           <View style={styles.modalHeader}>
             <Text style={styles.modalTitle}>
               {editingId ? "Edit Product" : "New Product"}
@@ -395,7 +401,11 @@ export default function ProductsScreen() {
               <Ionicons name="close" size={24} color={theme.icon} />
             </TouchableOpacity>
           </View>
-          <View style={styles.modalContent}>
+          <ScrollView
+            contentContainerStyle={styles.modalContent}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="interactive"
+          >
             <Input label="Name" value={name} onChangeText={setName} containerStyle={styles.inputGap} />
             <Input label="Description" value={description} onChangeText={setDescription} containerStyle={styles.inputGap} />
             <Input label="Price" value={price} onChangeText={setPrice} keyboardType="decimal-pad" containerStyle={styles.inputGap} />
@@ -405,6 +415,7 @@ export default function ProductsScreen() {
               value={lowStockThreshold}
               onChangeText={setLowStockThreshold}
               keyboardType="number-pad"
+             
               placeholder="No alert"
               containerStyle={styles.inputGap}
             />
@@ -417,8 +428,8 @@ export default function ProductsScreen() {
               loading={saveMutation.isPending}
               disabled={!name.trim() || !price}
             />
-          </View>
-        </View>
+          </ScrollView>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );
