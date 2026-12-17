@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1080px; height: 1350px; overflow: hidden; }
+  body {
+    font-family: -apple-system, "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
+    color: #fff;
+    background:
+      radial-gradient(900px 600px at 85% 8%, rgba(247,147,30,.22), transparent 60%),
+      radial-gradient(800px 700px at 0% 100%, rgba(59,130,246,.18), transparent 60%),
+      #0f172a;
+    position: relative;
+  }
+  .logo { position: absolute; top: 34px; left: 52px; height: 110px; }
+  .tag {
+    position: absolute; top: 74px; right: 56px;
+    font-size: 22px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase;
+    color: #f7931e;
+  }
+  h1 {
+    position: absolute; top: 168px; left: 64px; right: 64px;
+    font-size: 78px; line-height: 1.02; font-weight: 800; letter-spacing: -.025em;
+  }
+  h1 em { font-style: normal; color: #f7931e; }
+  .sub {
+    position: absolute; top: 352px; left: 66px; right: 120px;
+    font-size: 30px; line-height: 1.35; color: #cbd5e1; font-weight: 500;
+  }
+  .desk {
+    position: absolute; top: 460px; left: 64px; width: 952px;
+    border-radius: 18px; overflow: hidden;
+    border: 2px solid rgba(255,255,255,.12);
+    box-shadow: 0 40px 80px rgba(0,0,0,.55);
+  }
+  .desk img { display: block; width: 100%; }
+  .chips {
+    position: absolute; top: 1082px; left: 64px; right: 64px;
+    display: flex; gap: 12px; flex-wrap: wrap;
+  }
+  .chip {
+    font-size: 23px; font-weight: 600; padding: 11px 20px; border-radius: 999px;
+    background: rgba(255,255,255,.08); border: 1.5px solid rgba(255,255,255,.16); color: #e2e8f0;
+  }
+  .chip b { color: #f7931e; margin-right: 8px; }
+  .cta {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 128px;
+    background: #f7931e; color: #0f172a;
+    display: flex; align-items: center; justify-content: space-between; padding: 0 64px;
+  }
+  .cta .offer { font-size: 38px; font-weight: 800; letter-spacing: -.01em; }
+  .cta .offer span { font-weight: 600; opacity: .8; font-size: 30px; margin-left: 10px; }
+  .cta .url {
+    font-size: 30px; font-weight: 800; background: #0f172a; color: #fff;
+    padding: 16px 28px; border-radius: 14px;
+  }
+</style>
+</head>
+<body>
+  <img class="logo" src="assets/bike-ops-logo-white.png" alt="Bike Ops">
+  <div class="tag">For bike shops</div>
+  <h1>Less chasing.<br><em>More wrenching.</em></h1>
+  <p class="sub">Bookings, the repair board, customer texts and payments in one place, right in your web browser.</p>
+
+  <div class="desk"><img src="assets/job-board.png" alt=""></div>
+
+  <div class="chips">
+    <div class="chip"><b>✓</b>Online booking</div>
+    <div class="chip"><b>✓</b>Live repair board</div>
+    <div class="chip"><b>✓</b>Automatic SMS updates</div>
+    <div class="chip"><b>✓</b>Payment links</div>
+    <div class="chip"><b>✓</b>Review requests</div>
+  </div>
+
+  <div class="cta">
+    <div class="offer">Try it free for 14 days<span>then $39.99/mo</span></div>
+    <div class="url">bikeops.co</div>
+  </div>
+</body>
+</html>
