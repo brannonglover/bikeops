@@ -1,6 +1,7 @@
-import { TextInput, View, Text, type TextInputProps, type ViewStyle } from "react-native";
+import { View, Text, type TextInputProps, type ViewStyle } from "react-native";
 import { colors, borderRadius, fontSize, spacing } from "@/lib/theme";
 import { useTheme } from "@/lib/ThemeContext";
+import { KeyboardDoneTextInput } from "./KeyboardDoneTextInput";
 
 interface InputProps extends TextInputProps {
   label?: string;
@@ -18,7 +19,7 @@ export function Input({ label, error, containerStyle, style, ...props }: InputPr
           {label}
         </Text>
       ) : null}
-      <TextInput
+      <KeyboardDoneTextInput
         style={[
           {
             borderWidth: 1,

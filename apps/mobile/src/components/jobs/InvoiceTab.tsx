@@ -32,6 +32,7 @@ import { colors, spacing, fontSize, borderRadius } from "@/lib/theme";
 import { useTheme } from "@/lib/ThemeContext";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
+import { KeyboardDoneTextInput } from "@/components/ui/KeyboardDoneTextInput";
 import { formatCurrency } from "@/lib/format";
 import { computeJobTotals, getJobPaymentSummary } from "@/lib/job-payments";
 import { TotalsBreakdown } from "@/components/jobs/TotalsBreakdown";
@@ -1463,7 +1464,7 @@ export function InvoiceTab({ job, onJobUpdated }: InvoiceTabProps) {
                                         {updatingPrice === js.id ? "Saving…" : formatCurrency(price)}
                                       </Text>
                                     ) : isEditingPrice ? (
-                                      <TextInput
+                                      <KeyboardDoneTextInput
                                         style={styles.priceInput}
                                         value={editingPriceValue}
                                         onChangeText={setEditingPriceValue}
@@ -1625,7 +1626,7 @@ export function InvoiceTab({ job, onJobUpdated }: InvoiceTabProps) {
                                     {updatingProductPrice === jp.id ? (
                                       <Text style={styles.unitPriceText}>Saving…</Text>
                                     ) : editingProductPriceId === jp.id ? (
-                                      <TextInput
+                                      <KeyboardDoneTextInput
                                         style={styles.priceInput}
                                         value={editingProductPriceValue}
                                         onChangeText={setEditingProductPriceValue}
@@ -2089,7 +2090,7 @@ export function InvoiceTab({ job, onJobUpdated }: InvoiceTabProps) {
               </View>
               <View>
                 <Text style={styles.cashAmountLabel}>Cash received</Text>
-                <TextInput
+                <KeyboardDoneTextInput
                   style={styles.cashAmountInput}
                   value={cashAmountInput}
                   onChangeText={setCashAmountInput}
