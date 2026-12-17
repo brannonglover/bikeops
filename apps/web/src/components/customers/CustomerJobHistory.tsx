@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { JOBS_REFRESH_EVENT } from "@/lib/jobs-refresh";
 import { computeJobTotalsFromApi, type JobPricing } from "@/lib/job-payments";
+import { SkeletonPulse } from "@/components/ui/Skeleton";
 
 type HistoryJobService = {
   id: string;
@@ -246,7 +247,22 @@ export function CustomerJobHistory({
   }, [fetchHistory]);
 
   if (loading) {
-    return <p className="text-slate-500 text-sm py-2">Loading history...</p>;
+    return (
+      <div className="space-y-2" aria-busy="true" aria-label="Loading history">
+        <SkeletonPulse className="h-3 w-40" />
+        <ul className="space-y-2">
+          {[0, 1].map((i) => (
+            <li key={i} className="space-y-2 rounded-lg border border-slate-200 px-3 py-3">
+              <div className="flex items-center gap-1.5">
+                <SkeletonPulse className="h-3.5 w-40" />
+                <SkeletonPulse className="h-4 w-16 rounded-full" />
+              </div>
+              <SkeletonPulse className="h-3 w-28" />
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
   }
 
   if (jobs.length === 0) {

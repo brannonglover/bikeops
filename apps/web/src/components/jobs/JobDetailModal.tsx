@@ -3258,15 +3258,18 @@ export function JobDetailModal({ job: jobProp, isOpen, onClose, onJobUpdated, on
   return (
     <>
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/40 backdrop-blur-sm"
+      // On larger screens the card hangs from a fixed top edge, so switching tabs
+      // only moves its bottom edge instead of re-centering the whole card.
+      className="fixed inset-0 z-50 flex items-end sm:items-start justify-center p-0 sm:p-4 sm:pt-[5vh] bg-slate-900/40 backdrop-blur-sm"
       onPointerDown={(e) => {
         if (e.target === e.currentTarget) onDismissIntent?.();
       }}
       onClick={handleDismissClose}
     >
       <div
-        className={`bg-white rounded-t-2xl sm:rounded-2xl shadow-soft-lg w-full max-w-lg sm:max-w-4xl max-h-[95vh] sm:max-h-[90vh] flex flex-col relative border border-slate-200/80 sm:border-t-0 ${
-          activeTab === "bike_specs" ? "h-[95vh] sm:h-[90vh]" : ""
+        // Phones get a fixed-height bottom sheet, so its top edge doesn't move either.
+        className={`bg-white rounded-t-2xl sm:rounded-2xl shadow-soft-lg w-full max-w-lg sm:max-w-4xl h-[95vh] sm:max-h-[90vh] flex flex-col relative border border-slate-200/80 sm:border-t-0 ${
+          activeTab === "bike_specs" ? "sm:h-[90vh]" : "sm:h-auto"
         }`}
         onClick={(e) => e.stopPropagation()}
       >
@@ -3495,9 +3498,7 @@ export function JobDetailModal({ job: jobProp, isOpen, onClose, onJobUpdated, on
         </div>
 
         <div
-          className={`overflow-y-auto scrollbar-autohide p-4 sm:p-6 flex-1 space-y-6 ${
-            activeTab === "bike_specs" ? "min-h-0" : ""
-          }`}
+          className="overflow-y-auto scrollbar-autohide p-4 sm:p-6 flex-1 min-h-0 space-y-6"
         >
           {activeTab === "bike_specs" ? (
             <BikeSpecsTab job={job} />
