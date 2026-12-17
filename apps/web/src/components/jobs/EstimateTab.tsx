@@ -638,7 +638,7 @@ function EstimateBuilder({
                 setSearch("");
               }}
               className={`rounded-md px-3 py-1.5 font-medium ${
-                mode === m ? "bg-slate-900 text-white" : "text-slate-600 hover:text-slate-800"
+                mode === m ? "bg-slate-900 text-white dark:bg-slate-600" : "text-slate-600 hover:text-slate-800"
               }`}
             >
               {m === "service" ? "Service" : m === "product" ? "Part" : "Custom"}
@@ -671,7 +671,7 @@ function EstimateBuilder({
               type="button"
               onClick={addCustom}
               disabled={!customName.trim() || !customPrice.trim()}
-              className="rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white disabled:opacity-40"
+              className="rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white disabled:opacity-40 dark:bg-slate-600"
             >
               Add
             </button>
