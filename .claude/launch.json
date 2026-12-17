@@ -4,14 +4,45 @@
     {
       "name": "web",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["--prefix", "apps/web", "run", "dev"],
+      "runtimeArgs": [
+        "--prefix",
+        "apps/web",
+        "run",
+        "dev"
+      ],
       "port": 3000
     },
     {
       "name": "mobile",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["--prefix", "apps/mobile", "run", "start"],
+      "runtimeArgs": [
+        "--prefix",
+        "apps/mobile",
+        "run",
+        "start"
+      ],
       "port": 8081
+    },
+    {
+      "name": "marketing",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "4100",
+        "--directory",
+        "apps/web/marketing"
+      ],
+      "port": 4100
+    },
+    {
+      "name": "web-alt",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "cd apps/web && npx next dev -p 3010"
+      ],
+      "port": 3010
     }
   ]
 }
