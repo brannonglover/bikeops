@@ -5,6 +5,7 @@ import type { Job } from "@/lib/types";
 import type { SerializedEstimate } from "@/lib/job-estimates";
 import { Price } from "@/components/ui/Price";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { SkeletonPulse } from "@/components/ui/Skeleton";
 import {
   estimateBikeName,
   groupEstimateItemsByBike,
@@ -220,7 +221,7 @@ export function EstimateTab({ job, onJobUpdated }: { job: Job; onJobUpdated?: (j
     );
   }
   if (!estimates) {
-    return <p className="text-sm text-slate-500">Loading estimates…</p>;
+    return <EstimateSkeleton />;
   }
 
   return (
@@ -321,6 +322,34 @@ export function EstimateTab({ job, onJobUpdated }: { job: Job; onJobUpdated?: (j
           </ul>
         </section>
       )}
+    </div>
+  );
+}
+
+/** Placeholder shaped like the New estimate form, shown while estimates load. */
+function EstimateSkeleton() {
+  return (
+    <div className="space-y-4" aria-busy="true" aria-label="Loading estimates">
+      <div className="space-y-2">
+        <SkeletonPulse className="h-3.5 w-28" />
+        <SkeletonPulse className="h-3.5 w-full max-w-xl" />
+        <SkeletonPulse className="h-3.5 w-3/4 max-w-md" />
+      </div>
+      <div className="space-y-3 rounded-xl border border-slate-200 p-3">
+        <SkeletonPulse className="h-8 w-56 rounded-lg" />
+        <SkeletonPulse className="h-9 w-full rounded-lg" />
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className="flex items-center justify-between gap-2 px-2">
+            <SkeletonPulse className="h-3.5 w-1/3" />
+            <SkeletonPulse className="h-3.5 w-14" />
+          </div>
+        ))}
+      </div>
+      <div className="space-y-1.5">
+        <SkeletonPulse className="h-3.5 w-40" />
+        <SkeletonPulse className="h-20 w-full rounded-lg" />
+      </div>
+      <SkeletonPulse className="h-11 w-full rounded-xl" />
     </div>
   );
 }
