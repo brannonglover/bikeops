@@ -33,6 +33,7 @@ import { Button } from "@/components/ui/Button";
 import { LoadingScreen } from "@/components/ui/LoadingScreen";
 import { ImageViewer } from "@/components/ui/ImageViewer";
 import { InvoiceTab } from "@/components/jobs/InvoiceTab";
+import { EstimateTab } from "@/components/jobs/EstimateTab";
 import { useResponsiveLayout } from "@/hooks/useResponsiveLayout";
 import { mergeBoardJob, sanitizeWorkingOnJobBikeId } from "@/lib/board-stage-merge";
 import { syncJobToCaches } from "@/lib/job-cache-sync";
@@ -48,7 +49,7 @@ import * as Device from "expo-device";
 import { useJobBikeImageUpload } from "@/hooks/useJobBikeImageUpload";
 import { showEmailAppPicker } from "@/lib/open-email";
 
-type Tab = "overview" | "invoice" | "notes";
+type Tab = "overview" | "invoice" | "estimate" | "notes";
 
 function getJobRepairNumber(jobId: string): string {
   const short = jobId.replace(/-/g, "").slice(-4).toUpperCase();
@@ -2054,6 +2055,19 @@ export default function JobDetailScreen() {
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
+            style={[styles.tab, activeTab === "estimate" && styles.tabActive]}
+            onPress={() => {
+              setOpenStageMenu(false);
+              setOpenBikeStatusMenuId(null);
+              setActiveTab("estimate");
+            }}
+            activeOpacity={0.7}
+          >
+            <Text style={[styles.tabText, activeTab === "estimate" && styles.tabTextActive]}>
+              Estimate
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
             style={[styles.tab, activeTab === "notes" && styles.tabActive]}
             onPress={() => {
               setOpenStageMenu(false);
@@ -2070,6 +2084,8 @@ export default function JobDetailScreen() {
 
         {activeTab === "invoice" ? (
           <InvoiceTab job={job} onJobUpdated={handleInvoiceJobUpdated} />
+        ) : activeTab === "estimate" ? (
+          <EstimateTab job={job} onJobUpdated={handleInvoiceJobUpdated} />
         ) : activeTab === "notes" ? (
           <>
             {job.notes || job.customerNotes ? (
