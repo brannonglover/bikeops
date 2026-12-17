@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<!--
+  Facebook cover: 1640×624 (2× the 820×312 desktop display).
+  Phones show only the middle ~1110px (x 265–1375), so the words stay inside that.
+  The Page's profile picture sits over the bottom-left corner on desktop, so it stays empty.
+-->
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1640px; height: 624px; overflow: hidden; }
+  body {
+    font-family: -apple-system, "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
+    color: #fff; position: relative;
+    background:
+      radial-gradient(700px 500px at 78% 0%, rgba(247,147,30,.24), transparent 65%),
+      radial-gradient(700px 600px at 15% 110%, rgba(59,130,246,.20), transparent 60%),
+      #0f172a;
+  }
+  /* faint grid for texture */
+  body::before {
+    content: ""; position: absolute; inset: 0;
+    background-image:
+      linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px);
+    background-size: 52px 52px;
+    mask-image: linear-gradient(90deg, transparent 0%, #000 40%, #000 100%);
+  }
+  .copy { position: absolute; left: 300px; top: 118px; width: 600px; }
+  .tag {
+    font-size: 20px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase;
+    color: #f7931e; margin-bottom: 18px;
+  }
+  h1 { font-size: 76px; line-height: 1.0; font-weight: 800; letter-spacing: -.028em; }
+  h1 em { font-style: normal; color: #f7931e; }
+  .features {
+    margin-top: 26px; font-size: 24px; font-weight: 600; color: #cbd5e1;
+    display: flex; gap: 12px 20px; flex-wrap: wrap;
+  }
+  .features span::before { content: "✓"; color: #f7931e; margin-right: 8px; }
+  .url {
+    display: inline-block; margin-top: 28px;
+    font-size: 24px; font-weight: 800; color: #0f172a; background: #f7931e;
+    padding: 12px 22px; border-radius: 12px;
+  }
+  .url small { font-weight: 600; opacity: .75; font-size: 20px; margin-left: 8px; }
+  .desk {
+    position: absolute; top: 92px; left: 940px; width: 820px;
+    border-radius: 16px; overflow: hidden;
+    border: 2px solid rgba(255,255,255,.12);
+    box-shadow: 0 34px 70px rgba(0,0,0,.55);
+  }
+  .desk img { display: block; width: 100%; }
+</style>
+</head>
+<body>
+  <div class="copy">
+    <div class="tag">Repair software for bike shops</div>
+    <h1>Less chasing.<br><em>More wrenching.</em></h1>
+    <div class="features">
+      <span>Online booking</span><span>Live repair board</span><span>Customer updates</span>
+    </div>
+    <div class="url">bikeops.co<small>· 14 days free</small></div>
+  </div>
+  <div class="desk"><img src="assets/job-board.png" alt=""></div>
+</body>
+</html>
