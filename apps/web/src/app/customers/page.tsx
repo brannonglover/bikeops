@@ -1009,6 +1009,16 @@ function CustomersPageContent() {
           setTimeout(() => setSavedToast(null), 3500);
         }}
         onBeginEditCustomer={() => setDetailInlineEdit(true)}
+        onCustomerMerged={(mergedAwayId, merged) => {
+          setCustomers((prev) =>
+            prev
+              .filter((c) => c.id !== mergedAwayId)
+              .map((c) => (c.id === merged.id ? merged : c))
+          );
+          setDetailCustomer(merged);
+          setSavedToast(`Merged into ${formatCustomerName(merged)}`);
+          setTimeout(() => setSavedToast(null), 3500);
+        }}
         onClose={() => {
           setDetailCustomer(null);
           setDetailInlineEdit(false);
