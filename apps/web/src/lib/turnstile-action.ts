@@ -8,3 +8,6 @@
  * site key cannot be spent on a booking.
  */
 export const TURNSTILE_BOOKING_ACTION = "booking";
+
+/** Stamped by the self-serve sign-up form's widget. */
+export const TURNSTILE_SIGNUP_ACTION = "signup";

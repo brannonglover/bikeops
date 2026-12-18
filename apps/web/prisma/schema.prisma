@@ -963,6 +963,10 @@ model User {
   /// Stamped into every session JWT at sign-in; bumping it (on a password
   /// reset) makes every session issued before then stop working.
   sessionVersion      Int                  @default(0)
+  /// When the user confirmed their email. Owners who sign up get straight into
+  /// their shop and confirm later, so sign-up sets this to null; every other
+  /// way a user is created (staff added by a shop, seeds) counts as confirmed.
+  emailVerifiedAt     DateTime?            @default(now())
   name                String?
   pushTokens          PushToken[]
   passwordResetTokens PasswordResetToken[]
