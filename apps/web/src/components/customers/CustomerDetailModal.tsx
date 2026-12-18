@@ -17,6 +17,7 @@ import { describeSmsConsentSource } from "@/lib/sms-consent";
 import { BikePlaceholderIcon } from "@/components/ui/BikePlaceholderIcon";
 import type L from "leaflet";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
+import { MergeCustomerDialog } from "@/components/customers/MergeCustomerDialog";
 
 interface Bike {
   id: string;
@@ -63,6 +64,11 @@ interface CustomerDetailModalProps {
   onCustomerSaved?: (customer: Customer) => void;
   /** View mode: enter inline edit without closing the modal. */
   onBeginEditCustomer?: () => void;
+  /**
+   * View mode: shows "Merge…". Called after this customer was merged into
+   * another and deleted, with the customer that now holds its records.
+   */
+  onCustomerMerged?: (mergedAwayId: string, merged: Customer) => void;
 }
 
 function SmsConsentStatus({ customer }: { customer: Customer }) {
@@ -646,8 +652,10 @@ export function CustomerDetailModal({
   inlineCustomerEdit = false,
   onCustomerSaved,
   onBeginEditCustomer,
+  onCustomerMerged,
 }: CustomerDetailModalProps) {
   const { confirm, confirmDialog } = useConfirm();
+  const [showMerge, setShowMerge] = useState(false);
   const [bikes, setBikes] = useState<Bike[]>([]);
   const [bikesLoading, setBikesLoading] = useState(false);
   const [showAddBike, setShowAddBike] = useState(false);
@@ -755,6 +763,17 @@ export function CustomerDetailModal({
       onClick={handleBackdropClick}
     >
       {confirmDialog}
+      {customer && onCustomerMerged && (
+        <MergeCustomerDialog
+          source={customer}
+          isOpen={showMerge}
+          onClose={() => setShowMerge(false)}
+          onMerged={(merged) => {
+            setShowMerge(false);
+            onCustomerMerged(customer.id, merged);
+          }}
+        />
+      )}
       <div
         className="bg-white rounded-t-lg sm:rounded-lg shadow-xl max-w-lg w-full max-h-[95vh] sm:max-h-[90vh] overflow-y-auto scrollbar-autohide"
         onClick={(e) => e.stopPropagation()}
@@ -1089,6 +1108,15 @@ export function CustomerDetailModal({
                       className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 font-medium"
                     >
                       Edit
+                    </button>
+                  )}
+                  {onCustomerMerged && (
+                    <button
+                      type="button"
+                      onClick={() => setShowMerge(true)}
+                      className="px-4 py-2 bg-white text-slate-700 border border-slate-300 rounded-lg hover:bg-slate-100 font-medium"
+                    >
+                      Merge…
                     </button>
                   )}
                   <button
