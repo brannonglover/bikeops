@@ -130,9 +130,21 @@ function MagicLinkHandler() {
 }
 
 function AuthGate() {
-  const { role, loading } = useAuth();
+  const { role, loading, sessionExpired } = useAuth();
   const router = useRouter();
   const segments = useSegments();
+
+  // The server refused the staff session (30 days unused, or a password
+  // reset). Without this the staff screens would stay up showing stale data
+  // while every request failed.
+  useEffect(() => {
+    if (!sessionExpired || role) return;
+    router.replace("/(auth)/login");
+    Alert.alert(
+      "Signed out",
+      "Your session has expired. Please sign in again to keep getting messages and jobs."
+    );
+  }, [sessionExpired, role, router]);
 
   useEffect(() => {
     if (loading || !role) return;

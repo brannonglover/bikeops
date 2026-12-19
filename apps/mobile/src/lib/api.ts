@@ -502,6 +502,17 @@ async function apiFetch<T = unknown>(
   }
 
   if (!response.ok) {
+    // A stored-session request the server refused: let the auth layer check
+    // whether the session has expired. Not for an explicit cookie (sign-out
+    // cleanup) or the renewal call itself, which reports its own result.
+    if (
+      response.status === 401 &&
+      role === "staff" &&
+      !cookieOverride &&
+      path !== STAFF_REFRESH_PATH
+    ) {
+      notifyStaffUnauthorized();
+    }
     const raw =
       typeof data === "object" && data !== null && "error" in data
         ? (data as Record<string, unknown>).error
@@ -726,6 +737,63 @@ export async function getCachedStaffSession(): Promise<StaffSession | null> {
 
 export async function clearCachedStaffSession(): Promise<void> {
   await clearCookie(STAFF_SESSION_CACHE_KEY);
+}
+
+const STAFF_REFRESH_PATH = "/api/auth/mobile-refresh";
+
+const staffUnauthorizedListeners = new Set<() => void>();
+
+/** Called whenever a staff request with the stored session gets a 401. */
+export function onStaffUnauthorized(listener: () => void): () => void {
+  staffUnauthorizedListeners.add(listener);
+  return () => {
+    staffUnauthorizedListeners.delete(listener);
+  };
+}
+
+function notifyStaffUnauthorized(): void {
+  for (const listener of staffUnauthorizedListeners) {
+    try {
+      listener();
+    } catch {
+      // A listener's failure must not turn into the request's error.
+    }
+  }
+}
+
+export type StaffSessionRenewal = "renewed" | "expired" | "unknown";
+
+/**
+ * Swaps the stored staff token for a fresh 30-day one. Staff tokens are never
+ * reissued otherwise, so a session would end 30 days after sign-in however
+ * often the app was used.
+ *
+ * "expired" only when the server refused the token (or there is none);
+ * a network failure, timeout or a server without this endpoint is "unknown",
+ * so being offline never signs anyone out.
+ */
+export async function renewStaffSession(): Promise<StaffSessionRenewal> {
+  const cookie = await getStoredCookieForRequest(STAFF_COOKIE_KEY);
+  if (!cookie) return "expired";
+  try {
+    const { data } = await api.post<{
+      token?: string;
+      user?: { id: string; email: string; name?: string; shopSubdomain?: string };
+    }>(STAFF_REFRESH_PATH, undefined, { role: "staff" });
+    if (!data?.token || !data.user?.email) return "unknown";
+    // Keep the cookie name the session was stored under (__Secure- on HTTPS).
+    const eqIdx = cookie.indexOf("=");
+    const cookieName =
+      eqIdx > 0 ? cookie.slice(0, eqIdx) : "__Secure-next-auth.session-token";
+    // Signed out while this was in flight: don't bring the session back.
+    if (!(await getStoredCookie(STAFF_COOKIE_KEY))) return "unknown";
+    await storeCookie(STAFF_COOKIE_KEY, `${cookieName}=${data.token}`);
+    await cacheStaffSession({ user: data.user });
+    return "renewed";
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 401) return "expired";
+    return "unknown";
+  }
 }
 
 export async function getStaffSession(): Promise<StaffSession | null> {
