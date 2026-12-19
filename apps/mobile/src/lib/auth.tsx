@@ -4,6 +4,7 @@ import React, {
   useState,
   useEffect,
   useCallback,
+  useRef,
 } from "react";
 import { AppState, type AppStateStatus } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";
@@ -20,6 +21,8 @@ import {
   hasPersistedCustomerRole,
   warmStaffRequestCredentials,
   warmCustomerRequestCredentials,
+  renewStaffSession,
+  onStaffUnauthorized,
   type AuthRole,
 } from "./api";
 import { unregisterPushToken } from "./notifications";
@@ -46,7 +49,14 @@ interface AuthState {
   customerLogout: () => Promise<void>;
   setCustomerAuthenticated: () => Promise<void>;
   refresh: () => Promise<void>;
+  /** True after the server refused an expired staff session; cleared on login. */
+  sessionExpired: boolean;
 }
+
+/** How often an open app renews its staff token. Tokens last 30 days. */
+const STAFF_RENEW_INTERVAL_MS = 6 * 60 * 60 * 1000;
+/** Floor between checks a refused request triggers, so a burst of 401s is one check. */
+const STAFF_UNAUTHORIZED_CHECK_GAP_MS = 30 * 1000;
 
 const AuthContext = createContext<AuthState | null>(null);
 
@@ -55,6 +65,59 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [role, setRole] = useState<AuthRole>(null);
   const [staffUser, setStaffUser] = useState<StaffUser | null>(null);
   const [loading, setLoading] = useState(true);
+  const [sessionExpired, setSessionExpired] = useState(false);
+  const roleRef = useRef<AuthRole>(null);
+  roleRef.current = role;
+  const lastStaffRenewAt = useRef(0);
+  const lastStaffCheckAt = useRef(0);
+  const staffRenewal = useRef<Promise<void> | null>(null);
+
+  // The server refused the stored token, so this phone is signed out whatever
+  // the cached session says. Local sign-out only: unregistering the push token
+  // needs the session that just ended, and the next sign-in re-registers it.
+  const expireStaffSession = useCallback(async () => {
+    if (roleRef.current !== "staff") return;
+    await apiStaffLogout();
+    queryClient.clear();
+    setRole(null);
+    setStaffUser(null);
+    setSessionExpired(true);
+  }, [queryClient]);
+
+  const renewStaff = useCallback(
+    (reason: "scheduled" | "unauthorized") => {
+      const now = Date.now();
+      if (staffRenewal.current) return;
+      if (reason === "scheduled" && now - lastStaffRenewAt.current < STAFF_RENEW_INTERVAL_MS) {
+        return;
+      }
+      if (
+        reason === "unauthorized" &&
+        now - lastStaffCheckAt.current < STAFF_UNAUTHORIZED_CHECK_GAP_MS
+      ) {
+        return;
+      }
+      lastStaffCheckAt.current = now;
+      staffRenewal.current = (async () => {
+        const result = await renewStaffSession();
+        if (result === "renewed") lastStaffRenewAt.current = Date.now();
+        else if (result === "expired") await expireStaffSession();
+      })()
+        .catch(() => {})
+        .finally(() => {
+          staffRenewal.current = null;
+        });
+    },
+    [expireStaffSession]
+  );
+
+  useEffect(
+    () =>
+      onStaffUnauthorized(() => {
+        if (roleRef.current === "staff") renewStaff("unauthorized");
+      }),
+    [renewStaff]
+  );
 
   const refresh = useCallback(async () => {
     try {
@@ -73,6 +136,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setStaffUser(cachedSession.user);
         warmStaffRequestCredentials();
         clearCustomerRole().catch(() => {});
+        // Runs on launch and each return to the foreground; throttled inside.
+        roleRef.current = "staff";
+        renewStaff("scheduled");
         return;
       }
 
@@ -105,7 +171,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setRole(null);
       setStaffUser(null);
     }
-  }, []);
+  }, [renewStaff]);
 
   useEffect(() => {
     let cancelled = false;
@@ -148,6 +214,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         queryClient.clear();
         const user = result.user ?? { id: "", email, name: "" };
         const session = { user };
+        lastStaffRenewAt.current = Date.now();
+        setSessionExpired(false);
         setRole("staff");
         setStaffUser(user);
         void cacheStaffSession(session);
@@ -203,6 +271,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         customerLogout,
         setCustomerAuthenticated,
         refresh,
+        sessionExpired,
       }}
     >
       {children}
