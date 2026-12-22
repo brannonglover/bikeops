@@ -896,6 +896,9 @@ export default function JobDetailScreen() {
       return data;
     },
     enabled: !!id,
+    // The board seeds this cache with its own copy when a card is tapped, so
+    // always check the server on open and when the app comes back to the front.
+    staleTime: 0,
     structuralSharing: (prev: unknown, next: unknown) => {
       if (!prev || !next) return replaceEqualDeep(prev, next);
       return mergeBoardJob(prev as Job, next as Job);
