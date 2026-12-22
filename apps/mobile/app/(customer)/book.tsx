@@ -7,7 +7,6 @@ import {
   Alert,
   StyleSheet,
   Switch,
-  KeyboardAvoidingView,
   Platform,
 } from "react-native";
 import { useRouter, useFocusEffect } from "expo-router";
@@ -25,6 +24,7 @@ import {
 } from "@/lib/customer-profile";
 import { setCustomerLoadPriority } from "@/lib/customer-load-priority";
 import { colors, spacing, fontSize, borderRadius } from "@/lib/theme";
+import { KeyboardAvoidingScreen } from "@/components/ui/KeyboardAvoidingScreen";
 import { useTheme } from "@/lib/ThemeContext";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
@@ -533,11 +533,7 @@ export default function BookScreen() {
       : null;
 
   return (
-    <KeyboardAvoidingView
-      style={styles.flex}
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
-      keyboardVerticalOffset={Platform.OS === "ios" ? 64 : 0}
-    >
+    <KeyboardAvoidingScreen>
       <ScrollView
         style={styles.container}
         contentContainerStyle={styles.content}
@@ -886,6 +882,6 @@ export default function BookScreen() {
           </TouchableOpacity>
         </ScrollView>
       </BottomSheetModal>
-    </KeyboardAvoidingView>
+    </KeyboardAvoidingScreen>
   );
 }

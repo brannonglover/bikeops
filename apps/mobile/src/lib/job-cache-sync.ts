@@ -17,6 +17,21 @@ export function updateJobInListCaches(queryClient: QueryClient, job: Job): void 
   }
 }
 
+/**
+ * A push said this job changed on the server (e.g. the customer approved an
+ * estimate, which adds lines to the invoice): reload it wherever it is on screen
+ * and mark it out of date everywhere else.
+ */
+export function refreshJobFromNotification(
+  queryClient: QueryClient,
+  data: { type?: string; jobId?: string } | null | undefined
+): void {
+  if (data?.type !== "job_update" || !data.jobId) return;
+  void queryClient.invalidateQueries({ queryKey: ["job", data.jobId] });
+  void queryClient.invalidateQueries({ queryKey: ["job-estimates", data.jobId] });
+  void queryClient.invalidateQueries({ queryKey: ["jobs"], exact: true });
+}
+
 /** Merge incoming job data into job + jobs list caches without regressing board stage. */
 export function syncJobToCaches(
   queryClient: QueryClient,

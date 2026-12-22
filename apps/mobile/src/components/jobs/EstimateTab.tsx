@@ -110,6 +110,8 @@ export function EstimateTab({ job, onJobUpdated }: EstimateTabProps) {
       const { data } = await api.get<{ estimates: Estimate[] }>(`/api/jobs/${job.id}/estimates`);
       return data.estimates;
     },
+    // The customer can answer at any time; check again whenever the tab opens.
+    staleTime: 0,
   });
 
   const refreshAll = useCallback(async () => {

@@ -24,6 +24,7 @@ import {
   CUSTOMER_MESSAGES_QUERY_KEY,
   prefetchChatForNotification,
 } from "@/lib/chat-notification-prefetch";
+import { refreshJobFromNotification } from "@/lib/job-cache-sync";
 import {
   conversationsQueryKey,
   fetchStaffConversations,
@@ -287,6 +288,7 @@ export function useNotifications() {
           void Notifications.clearLastNotificationResponseAsync();
         }
         const route = data ? routeForNotification(data, role) : null;
+        if (role === "staff") refreshJobFromNotification(queryClient, data);
         syncBadgeCount();
         void (async () => {
           await warmChatFromNotification(
@@ -300,7 +302,7 @@ export function useNotifications() {
       });
 
     return () => responseSubscription.remove();
-  }, [role, router, syncBadgeCount, warmChatFromNotification]);
+  }, [role, router, queryClient, syncBadgeCount, warmChatFromNotification]);
 
   useEffect(() => {
     if (!role) return;
@@ -315,6 +317,7 @@ export function useNotifications() {
           notification.request.content.body ?? null
         );
         syncBadgeCount();
+        if (role === "staff") refreshJobFromNotification(queryClient, data);
         if (
           role === "customer" &&
           (data?.type === "job_update" || data?.type === "new_message")
