@@ -22,7 +22,6 @@ import {
   type NativeScrollEvent,
 } from "react-native";
 import { Stack, useLocalSearchParams, useFocusEffect } from "expo-router";
-import { useHeaderHeight } from "@react-navigation/elements";
 import { useIsFocused } from "@react-navigation/native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQueryClient } from "@tanstack/react-query";
@@ -132,7 +131,6 @@ export default function CustomerChatScreen() {
   const { theme } = useTheme();
   const { role, setCustomerAuthenticated, customerLogout } = useAuth();
   const queryClient = useQueryClient();
-  const headerHeight = useHeaderHeight();
   const insets = useSafeAreaInsets();
   const flatListRef = useRef<FlatList<ChatMessage>>(null);
   const isAtBottomRef = useRef(true);
@@ -1382,7 +1380,8 @@ export default function CustomerChatScreen() {
       <KeyboardAvoidingView
         style={styles.chatContainer}
         behavior={Platform.OS === "ios" ? "padding" : "height"}
-        keyboardVerticalOffset={headerHeight}
+        // The header is already part of this view's layout position.
+        keyboardVerticalOffset={0}
       >
         {selectedShop ? (
           <View style={styles.shopBar}>

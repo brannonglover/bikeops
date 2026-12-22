@@ -25,6 +25,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { api } from "@/lib/api";
 import { type Job, type JobBike, type Bike, type BikeType, type Stage, type DeliveryType, type Conversation, STAGE_LABELS, STAGE_COLORS } from "@/lib/types";
 import { colors, spacing, fontSize, borderRadius } from "@/lib/theme";
+import { KeyboardAvoidingScreen } from "@/components/ui/KeyboardAvoidingScreen";
 import { useTheme } from "@/lib/ThemeContext";
 import { Card } from "@/components/ui/Card";
 import { StageBadge } from "@/components/ui/Badge";
@@ -1895,11 +1896,7 @@ export default function JobDetailScreen() {
           ),
         }}
       />
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-        keyboardVerticalOffset={Platform.OS === "ios" ? 64 : 0}
-      >
+      <KeyboardAvoidingScreen>
       <ScrollView
         ref={scrollViewRef}
         style={styles.container}
@@ -2625,7 +2622,7 @@ export default function JobDetailScreen() {
         </>
         )}
       </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardAvoidingScreen>
       <ImageViewer uri={viewingImageUrl} onClose={() => setViewingImageUrl(null)} />
 
       {/* Action menu dropdown */}
@@ -2804,7 +2801,6 @@ export default function JobDetailScreen() {
       >
         <KeyboardAvoidingView
           behavior={Platform.OS === "ios" ? "padding" : "height"}
-          keyboardVerticalOffset={Platform.OS === "ios" ? 64 : 0}
           style={{ flex: 1 }}
         >
           <Pressable
@@ -2868,7 +2864,6 @@ export default function JobDetailScreen() {
       >
         <KeyboardAvoidingView
           behavior={Platform.OS === "ios" ? "padding" : "height"}
-          keyboardVerticalOffset={Platform.OS === "ios" ? 64 : 0}
           style={{ flex: 1 }}
         >
           <Pressable

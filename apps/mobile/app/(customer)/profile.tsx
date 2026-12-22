@@ -6,8 +6,6 @@ import {
   TouchableOpacity,
   Alert,
   StyleSheet,
-  KeyboardAvoidingView,
-  Platform,
   Image,
   ActivityIndicator,
 } from "react-native";
@@ -43,6 +41,7 @@ import {
 import { isCustomerAuthenticated, resolveCustomerUrl, peekCustomerSessionCookie } from "@/lib/api";
 import { formatPhoneNumber, unformatPhoneNumber } from "@/lib/format";
 import { colors, spacing, fontSize, borderRadius } from "@/lib/theme";
+import { KeyboardAvoidingScreen } from "@/components/ui/KeyboardAvoidingScreen";
 import { useTheme } from "@/lib/ThemeContext";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
@@ -756,11 +755,7 @@ export default function CustomerProfileScreen() {
   if (loading) return <LoadingScreen message="Loading profile..." />;
 
   return (
-    <KeyboardAvoidingView
-      style={styles.flex}
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
-      keyboardVerticalOffset={Platform.OS === "ios" ? 64 : 0}
-    >
+    <KeyboardAvoidingScreen>
       <ScrollView
         style={styles.container}
         contentContainerStyle={styles.content}
@@ -1075,6 +1070,6 @@ export default function CustomerProfileScreen() {
         uri={viewingPhoto ? displayImageUrl : null}
         onClose={() => setViewingPhoto(false)}
       />
-    </KeyboardAvoidingView>
+    </KeyboardAvoidingScreen>
   );
 }

@@ -17,6 +17,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { api } from "@/lib/api";
 import { type Customer, type Bike, type Service, type DeliveryType } from "@/lib/types";
 import { colors, spacing, fontSize, borderRadius } from "@/lib/theme";
+import { KeyboardAvoidingScreen } from "@/components/ui/KeyboardAvoidingScreen";
 import { useTheme } from "@/lib/ThemeContext";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
@@ -423,11 +424,7 @@ export default function NewJobScreen() {
           ),
         }}
       />
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-        keyboardVerticalOffset={Platform.OS === "ios" ? 64 : 0}
-      >
+      <KeyboardAvoidingScreen topOffset={64}>
         <ScrollView
           style={[styles.container, { backgroundColor: theme.background }]}
           contentContainerStyle={[
@@ -903,7 +900,7 @@ export default function NewJobScreen() {
             size="lg"
           />
         </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardAvoidingScreen>
 
       {/* New customer modal */}
       <Modal
