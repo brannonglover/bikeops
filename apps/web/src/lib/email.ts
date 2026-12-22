@@ -3010,6 +3010,9 @@ export async function sendCustomerBroadcastEmails(
 }
 
 export interface EstimateEmailItem {
+  kind?: "SERVICE" | "PRODUCT" | "CUSTOM";
+  /** The service's "what's included" text, one item per line. Shown to the customer, not in the staff reply email. */
+  description?: string | null;
   name: string;
   quantity: number;
   unitPrice: number;
@@ -3047,13 +3050,15 @@ function buildEstimateItemRowsFlat(items: EstimateEmailItem[], showDecision: boo
             item.decision === "APPROVED" ? "#047857" : "#b91c1c"
           }">${item.decision === "APPROVED" ? "Approved" : "Declined"}</td>`
         : "";
+      const included =
+        showDecision || item.kind === "PRODUCT" ? "" : buildServiceDescriptionHtml(item.description);
       return `
       <tr class="email-table-row${i % 2 === 1 ? " email-table-row-alt" : ""}">
-        <td class="email-table-value" style="padding:14px 18px;border-bottom:1px solid #e2e8f0;color:#334155;font-size:16px">${escapeHtml(item.name)}${
+        <td class="email-table-value" style="padding:14px 18px;border-bottom:1px solid #e2e8f0;color:#334155;font-size:16px;vertical-align:top">${escapeHtml(item.name)}${
           item.quantity > 1 ? ` <span style="color:#64748b">× ${item.quantity}</span>` : ""
-        }</td>
+        }${included}</td>
         ${decisionCell}
-        <td class="email-table-value" style="padding:14px 18px;border-bottom:1px solid #e2e8f0;color:#0f172a;font-weight:600;text-align:right;font-size:16px">${formatPrice(lineTotal)}</td>
+        <td class="email-table-value" style="padding:14px 18px;border-bottom:1px solid #e2e8f0;color:#0f172a;font-weight:600;text-align:right;font-size:16px;vertical-align:top">${formatPrice(lineTotal)}</td>
       </tr>`;
     })
     .join("");
