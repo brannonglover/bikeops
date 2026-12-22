@@ -65,6 +65,8 @@ function loadTurnstileScript(): Promise<void> {
 type TurnstileWidgetProps = {
   siteKey: string;
   onToken: (token: string | null) => void;
+  /** The check could not load or run, so no token is coming. */
+  onError?: () => void;
   resetSignal?: number;
   /**
    * Stamped into the token and checked server-side, so a token this widget
@@ -76,6 +78,7 @@ type TurnstileWidgetProps = {
 export function TurnstileWidget({
   siteKey,
   onToken,
+  onError,
   resetSignal = 0,
   action,
 }: TurnstileWidgetProps) {
@@ -83,6 +86,8 @@ export function TurnstileWidget({
   const widgetIdRef = useRef<string | null>(null);
   const onTokenRef = useRef(onToken);
   onTokenRef.current = onToken;
+  const onErrorRef = useRef(onError);
+  onErrorRef.current = onError;
 
   useEffect(() => {
     let cancelled = false;
@@ -93,7 +98,10 @@ export function TurnstileWidget({
       try {
         await loadTurnstileScript();
       } catch {
-        if (!cancelled) onTokenRef.current(null);
+        if (!cancelled) {
+          onTokenRef.current(null);
+          onErrorRef.current?.();
+        }
         return;
       }
       if (cancelled || !containerRef.current || !window.turnstile) return;
@@ -113,7 +121,10 @@ export function TurnstileWidget({
         ...(action ? { action } : {}),
         callback: (token) => onTokenRef.current(token),
         "expired-callback": () => onTokenRef.current(null),
-        "error-callback": () => onTokenRef.current(null),
+        "error-callback": () => {
+          onTokenRef.current(null);
+          onErrorRef.current?.();
+        },
         theme: "light",
       });
     }
