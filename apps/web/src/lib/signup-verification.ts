@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { addTrialDays } from "@/lib/billing";
 import { getAppUrl } from "@/lib/env";
 import { provisionShopDefaults } from "@/lib/shop-provisioning";
+import { createSignedToken, readSignedToken } from "@/lib/signed-token";
 import {
   DEFAULT_ROOT_DOMAIN,
   SHARED_APP_SUBDOMAIN,
@@ -112,29 +113,17 @@ export async function completeSignupFromToken(token: string): Promise<CompleteSi
     return { ok: false, reason: "subdomain_taken" };
   }
 
-  const shop = await prisma.$transaction(async (tx) => {
-    const createdShop = await tx.shop.create({
-      data: {
-        name: pending.shopName,
-        subdomain: pending.subdomain,
-        billingStatus: "trialing",
-        trialEndsAt: addTrialDays(),
-      },
-    });
-
-    await tx.user.create({
-      data: {
-        shopId: createdShop.id,
-        email: pending.email,
-        passwordHash: pending.passwordHash,
-        name: pending.ownerName,
-      },
-    });
-
-    await provisionShopDefaults(tx, createdShop.id, pending.shopName, pending.email);
-    await tx.pendingSignup.delete({ where: { id: pending.id } });
-    return createdShop;
-  });
+  const shop = await createShopWithOwner(
+    {
+      shopName: pending.shopName,
+      subdomain: pending.subdomain,
+      ownerName: pending.ownerName,
+      email: pending.email,
+      passwordHash: pending.passwordHash,
+    },
+    // They clicked the link in their inbox, so this address is confirmed.
+    { emailVerified: true, pendingSignupId: pending.id },
+  );
 
   return {
     ok: true,
@@ -147,4 +136,90 @@ export async function completeSignupFromToken(token: string): Promise<CompleteSi
     ownerName: pending.ownerName,
     ownerEmail: pending.email,
   };
+}
+
+export type NewShopOwner = {
+  shopName: string;
+  subdomain: string;
+  ownerName: string;
+  email: string;
+  passwordHash: string;
+};
+
+/**
+ * Creates the shop, its owner and the shop's default settings in one
+ * transaction. Throws if the subdomain was taken in the meantime (unique key).
+ */
+export async function createShopWithOwner(
+  owner: NewShopOwner,
+  options: { emailVerified: boolean; pendingSignupId?: string },
+) {
+  return prisma.$transaction(async (tx) => {
+    const createdShop = await tx.shop.create({
+      data: {
+        name: owner.shopName,
+        subdomain: owner.subdomain,
+        billingStatus: "trialing",
+        trialEndsAt: addTrialDays(),
+      },
+    });
+
+    const user = await tx.user.create({
+      data: {
+        shopId: createdShop.id,
+        email: owner.email,
+        passwordHash: owner.passwordHash,
+        name: owner.ownerName,
+        emailVerifiedAt: options.emailVerified ? new Date() : null,
+      },
+    });
+
+    await provisionShopDefaults(tx, createdShop.id, owner.shopName, owner.email);
+    if (options.pendingSignupId) {
+      await tx.pendingSignup.delete({ where: { id: options.pendingSignupId } });
+    }
+    return { ...createdShop, ownerUserId: user.id };
+  });
+}
+
+/** Signs the brand-new owner into their shop once, right after sign-up. */
+const SIGNUP_LOGIN_TTL_SECONDS = 10 * 60;
+/** How long the "confirm your email" link stays valid. */
+export const EMAIL_VERIFICATION_TTL_DAYS = 7;
+
+export function createSignupLoginToken(userId: string, shopId: string): string {
+  return createSignedToken("signup-login", { u: userId, s: shopId }, SIGNUP_LOGIN_TTL_SECONDS);
+}
+
+export function readSignupLoginToken(token: string | null | undefined) {
+  const data = readSignedToken(token, "signup-login");
+  if (!data || typeof data.u !== "string" || typeof data.s !== "string") return null;
+  return { userId: data.u, shopId: data.s };
+}
+
+/**
+ * The token names the address it was sent to, so a link stops working if the
+ * owner's email changes before they click it.
+ */
+export function createEmailVerificationToken(userId: string, email: string): string {
+  return createSignedToken(
+    "verify-email",
+    { u: userId, e: email },
+    EMAIL_VERIFICATION_TTL_DAYS * 24 * 60 * 60,
+  );
+}
+
+export function readEmailVerificationToken(token: string | null | undefined) {
+  const data = readSignedToken(token, "verify-email");
+  if (!data || typeof data.u !== "string" || typeof data.e !== "string") return null;
+  return { userId: data.u, email: data.e };
+}
+
+/** Link to the confirm-email page on the owner's own shop host. */
+export function getEmailVerificationUrl(
+  request: NextRequest,
+  subdomain: string,
+  token: string,
+): string {
+  return `${buildTenantUrl(request, subdomain, "/signup/confirm-email")}?token=${encodeURIComponent(token)}`;
 }

@@ -1242,6 +1242,60 @@ ${buildCustomerEmailCtaButton(details.loginUrl, "Open shop login")}
   }
 }
 
+/**
+ * Sent right after self-serve sign-up. The shop already exists and the owner is
+ * already signed in, so this only confirms the address; it never blocks them.
+ */
+export async function sendOwnerEmailConfirmation(details: {
+  ownerName: string;
+  ownerEmail: string;
+  shopName: string;
+  confirmUrl: string;
+}): Promise<{ ok: boolean; error?: string }> {
+  const resend = getResend();
+  if (!resend) {
+    console.warn("RESEND_API_KEY not set, skipping owner email confirmation");
+    return { ok: false, error: "Email not configured" };
+  }
+
+  const subject = "Confirm your email for Bike Ops";
+  const innerHtml = `
+<p style="margin:0 0 16px">Hi ${escapeHtml(details.ownerName)},</p>
+<p style="margin:0 0 16px">Welcome to Bike Ops. <strong>${escapeHtml(details.shopName)}</strong> is set up and your 14-day free trial has started.</p>
+<p style="margin:0 0 16px">Please confirm this is your email address, so we can reach you about your account and you can reset your password if you ever need to.</p>
+${buildCustomerEmailCtaButton(details.confirmUrl, "Confirm email")}
+<p class="email-muted" style="margin:24px 0 0;font-size:12px;color:#64748b;word-break:break-all">Or copy this link: <a href="${escapeHtml(details.confirmUrl)}" style="color:#4f46e5;text-decoration:underline">${escapeHtml(details.confirmUrl)}</a></p>
+<p class="email-muted" style="margin:16px 0 0;font-size:12px;color:#64748b">If you did not sign up for Bike Ops, you can ignore this email.</p>
+`.trim();
+
+  const branding = await getCustomerEmailBrandingAssets();
+  const html = buildReadOnlyCustomerEmailHtml({
+    innerHtml,
+    headerLogoSrc: branding.headerLogoSrc,
+    heading: "Confirm your email",
+    footerSecondary: null,
+    footerTagline: PLATFORM_EMAIL_FOOTER_TAGLINE,
+    footerDisclaimer: PLATFORM_SIGNUP_EMAIL_DISCLAIMER,
+    readOnlyNotice: PLATFORM_SIGNUP_READ_ONLY_NOTICE,
+  });
+  const attachments = customerEmailBrandingAttachments(branding);
+
+  try {
+    const { error } = await sendResendEmail(resend, {
+      from: getFromEmail(),
+      to: details.ownerEmail,
+      subject,
+      html,
+      ...(attachments && { attachments }),
+    });
+    if (error) return { ok: false, error: error.message };
+    return { ok: true };
+  } catch (e) {
+    const err = e instanceof Error ? e.message : "Unknown error";
+    return { ok: false, error: err };
+  }
+}
+
 export async function sendSignupVerificationEmail(details: {
   ownerName: string;
   ownerEmail: string;
