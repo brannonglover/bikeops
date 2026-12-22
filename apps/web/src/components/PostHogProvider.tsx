@@ -6,9 +6,11 @@ import { useSession } from "next-auth/react";
 import posthog from "posthog-js";
 import { PostHogProvider as PostHogReactProvider } from "posthog-js/react";
 
+// The "Bike Ops" project, which the marketing site (marketing/posthog.js) also
+// reports to, so one visitor can be followed from www.bikeops.co into sign-up.
 const POSTHOG_TOKEN =
   process.env.NEXT_PUBLIC_POSTHOG_TOKEN ||
-  "phc_vKDFFaTih87w8hxDjhefDEiTtJBNdBqkKcB7Hc5SToT4";
+  "phc_sqJzR7LM6kWprJk6JUKLaSJ7kwcvsBsCVDKCpeRQ52sQ";
 const POSTHOG_HOST =
   process.env.NEXT_PUBLIC_POSTHOG_HOST || "https://us.i.posthog.com";
 const POSTHOG_SITE = process.env.NEXT_PUBLIC_POSTHOG_SITE || "bikeopsco";
@@ -100,8 +102,12 @@ function PostHogIdentity() {
     }
 
     if (!user?.id) {
-      posthog.reset();
-      posthog.register({ site: POSTHOG_SITE });
+      // Only after a sign-out. Resetting an anonymous visitor would give someone
+      // arriving from the marketing site a new identity and break the funnel.
+      if (posthog.get_property("$user_state") === "identified") {
+        posthog.reset();
+        posthog.register({ site: POSTHOG_SITE });
+      }
       return;
     }
 

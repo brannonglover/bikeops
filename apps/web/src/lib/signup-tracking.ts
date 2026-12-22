@@ -66,7 +66,23 @@ export function isAdTrackingSuppressed(): boolean {
 
 function capturePostHog(event: string, properties: Record<string, unknown>) {
   if (!posthog.__loaded) return;
-  posthog.capture(event, { site: "bikeopsco", ...properties });
+  // Sent right away rather than batched: a finished sign-up leaves the page at
+  // once, and a queued event would be lost with it.
+  posthog.capture(
+    event,
+    { site: "bikeopsco", ...properties },
+    { send_instantly: true, transport: "sendBeacon" },
+  );
+}
+
+/** The visitor typed something into the sign-up form. */
+export function trackSignupStarted() {
+  capturePostHog("signup_started", {});
+}
+
+/** The bot check let the visitor through, or could not load or run for them. */
+export function trackSignupBotCheck(result: "passed" | "error") {
+  capturePostHog("signup_bot_check", { result });
 }
 
 /** The sign-up form was submitted (before the server answers). */
@@ -74,6 +90,7 @@ export function trackSignupSubmitted(subdomain: string) {
   capturePostHog("signup_submitted", { shop_subdomain: subdomain });
 }
 
+/** `reason` is the API's code (subdomain_taken, bot_check, invalid_email, ...) or "network". */
 export function trackSignupFailed(step: "submit" | "verify", reason: string) {
   capturePostHog("signup_failed", { step, reason });
 }
