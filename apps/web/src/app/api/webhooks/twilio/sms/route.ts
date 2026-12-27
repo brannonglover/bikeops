@@ -237,8 +237,9 @@ export async function POST(request: NextRequest) {
       data: { type: "new_message", conversationId: conversation.id },
     }).catch((err) => console.error("Push notify staff:", err));
 
-    // The AI assistant answers if the shop has it on and no one from the shop
-    // has taken this thread over. Awaited rather than backgrounded: a
+    // The AI assistant answers a thread it opened after a missed call, or a
+    // text from a customer who has never called or booked, and only while no
+    // one from the shop has replied. Awaited rather than backgrounded: a
     // serverless function stops executing once it responds, so a reply left
     // running past this point would simply never be sent. Twilio retries this
     // webhook on a slow response, and the MessageSid check above makes that
