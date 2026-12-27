@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db";
 import { getShopForHost } from "@/lib/shop";
 import { resolveRequestHost } from "@/lib/request-host";
 import { isSessionCurrent } from "@/lib/session-version";
+import { readSignupLoginToken } from "@/lib/signup-verification";
 
 export const authOptions: NextAuthOptions = {
   providers: [
@@ -39,6 +40,40 @@ export const authOptions: NextAuthOptions = {
         if (!user || !(await bcrypt.compare(credentials.password, user.passwordHash))) {
           return null;
         }
+
+        return {
+          id: user.id,
+          email: user.email,
+          name: user.name ?? undefined,
+          shopId: shop.id,
+          shopSubdomain: shop.subdomain,
+          sessionVersion: user.sessionVersion,
+        };
+      },
+    }),
+    // Signs a brand-new owner into the shop they just created, without typing
+    // their password again on the new subdomain. The token comes back in the
+    // sign-up response to the browser that submitted that password, lasts ten
+    // minutes and only works on that shop's own host.
+    CredentialsProvider({
+      id: "signup-token",
+      name: "signup-token",
+      credentials: { token: { label: "Token", type: "text" } },
+      async authorize(credentials, req) {
+        const data = readSignupLoginToken(credentials?.token);
+        if (!data) return null;
+
+        const hostHeader = resolveRequestHost(
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          (req?.headers as any)?.host as string | undefined,
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          (req?.headers as any)?.["x-forwarded-host"] as string | undefined
+        );
+        const shop = await getShopForHost(hostHeader);
+        if (!shop || shop.id !== data.shopId) return null;
+
+        const user = await prisma.user.findUnique({ where: { id: data.userId } });
+        if (!user || user.shopId !== shop.id) return null;
 
         return {
           id: user.id,

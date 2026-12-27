@@ -44,6 +44,79 @@ function FeatureRedirector() {
   return null;
 }
 
+/**
+ * Owners get into their shop before confirming their email; this keeps a quiet
+ * reminder up until they do. Staff added by a shop are confirmed already.
+ */
+function EmailVerificationBanner() {
+  const pathname = usePathname();
+  const { status } = useSession();
+  const [pendingEmail, setPendingEmail] = useState<string | null>(null);
+  const [sendState, setSendState] = useState<"idle" | "sending" | "sent" | "error">("idle");
+
+  useEffect(() => {
+    if (status !== "authenticated") {
+      setPendingEmail(null);
+      return;
+    }
+    let cancelled = false;
+    fetch("/api/account/email-verification", { cache: "no-store" })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data: { email?: string; verified?: boolean } | null) => {
+        if (!cancelled) setPendingEmail(data && data.verified === false ? data.email ?? "" : null);
+      })
+      .catch(() => {
+        if (!cancelled) setPendingEmail(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [pathname, status]);
+
+  if (pendingEmail === null) return null;
+
+  const resend = async () => {
+    setSendState("sending");
+    try {
+      const response = await fetch("/api/account/email-verification", { method: "POST" });
+      setSendState(response.ok ? "sent" : "error");
+    } catch {
+      setSendState("error");
+    }
+  };
+
+  return (
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900">
+      <span>
+        Please confirm your email
+        {pendingEmail ? (
+          <>
+            {" "}
+            (<span className="font-medium">{pendingEmail}</span>)
+          </>
+        ) : null}
+        . We sent you a link.
+      </span>
+      {sendState === "sent" ? (
+        <span className="font-medium">Sent. Check your inbox.</span>
+      ) : (
+        <button
+          type="button"
+          onClick={resend}
+          disabled={sendState === "sending"}
+          className="font-medium underline underline-offset-2 hover:text-sky-700 disabled:opacity-50"
+        >
+          {sendState === "sending"
+            ? "Sending..."
+            : sendState === "error"
+              ? "Couldn't send. Try again"
+              : "Resend email"}
+        </button>
+      )}
+    </div>
+  );
+}
+
 function BillingGuard() {
   const pathname = usePathname();
   const router = useRouter();
@@ -121,7 +194,9 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   // Includes /login/forgot and /login/reset, which signed-out users must reach.
   const isLoginPage = pathname === "/login" || pathname?.startsWith("/login/");
-  const isSignupPage = pathname === "/signup" || pathname === "/signup/verify";
+  // Sign-up, its email links and the post-sign-up welcome page, which runs on
+  // the new shop's host before the owner has a session.
+  const isSignupPage = pathname === "/signup" || pathname?.startsWith("/signup/");
   const isAdminPage = pathname?.startsWith("/admin");
   const isWidgetPage = pathname?.startsWith("/widget");
   const isPublicCustomerPage =
@@ -338,6 +413,7 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
               isStaffChatPage ? "h-dvh overflow-hidden" : "min-h-dvh"
             }`}
           >
+            <EmailVerificationBanner />
             <BillingGuard />
             <div
               className={

@@ -2,11 +2,18 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, Mail } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { FormEvent, useMemo, useState } from "react";
-import { trackSignupFailed, trackSignupSubmitted } from "@/lib/signup-tracking";
+import { TurnstileWidget } from "@/components/TurnstileWidget";
+import {
+  trackSignupCompleted,
+  trackSignupFailed,
+  trackSignupSubmitted,
+} from "@/lib/signup-tracking";
+import { TURNSTILE_SIGNUP_ACTION } from "@/lib/turnstile-action";
 
 const ROOT_DOMAIN = process.env.NEXT_PUBLIC_ROOT_DOMAIN ?? "bikeops.co";
+const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim() || "";
 
 function slugifySubdomain(value: string): string {
   return value
@@ -26,11 +33,8 @@ export default function SignupPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [pendingEmail, setPendingEmail] = useState<string | null>(null);
-  const [pendingSubdomain, setPendingSubdomain] = useState<string | null>(null);
-  const [resendMessage, setResendMessage] = useState<string | null>(null);
-  const [resendError, setResendError] = useState<string | null>(null);
-  const [resendLoading, setResendLoading] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileResetSignal, setTurnstileResetSignal] = useState(0);
 
   const previewSubdomain = useMemo(
     () => slugifySubdomain(subdomain || shopName) || "your-shop",
@@ -48,6 +52,7 @@ export default function SignupPage() {
     event.preventDefault();
     setError(null);
     setLoading(true);
+    trackSignupSubmitted(subdomain);
 
     try {
       const response = await fetch("/api/signup", {
@@ -59,93 +64,28 @@ export default function SignupPage() {
           ownerName,
           email,
           password,
+          turnstileToken,
         }),
       });
       const data = await response.json();
-      if (!response.ok) {
+      if (!response.ok || typeof data?.welcomeUrl !== "string") {
         setError(data?.error ?? "Could not create your shop.");
         trackSignupFailed("submit", String(response.status));
+        // A Turnstile token is single-use; get a fresh one for the retry.
+        setTurnstileResetSignal((n) => n + 1);
+        setLoading(false);
         return;
       }
-      trackSignupSubmitted(subdomain);
-      setPendingEmail(data.email ?? email);
-      setPendingSubdomain(subdomain);
+      await trackSignupCompleted({ id: data.shop.id, subdomain: data.shop.subdomain });
+      // Straight into the new shop; it signs the owner in on arrival.
+      window.location.assign(data.welcomeUrl);
     } catch {
       setError("Could not create your shop. Please try again.");
       trackSignupFailed("submit", "network");
-    } finally {
+      setTurnstileResetSignal((n) => n + 1);
       setLoading(false);
     }
   };
-
-  const handleResend = async () => {
-    if (!pendingEmail) return;
-    setResendMessage(null);
-    setResendError(null);
-    setResendLoading(true);
-
-    try {
-      const response = await fetch("/api/signup/resend", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: pendingEmail,
-          ...(pendingSubdomain ? { subdomain: pendingSubdomain } : {}),
-        }),
-      });
-      const data = await response.json();
-      if (!response.ok) {
-        setResendError(data?.error ?? "Could not resend confirmation email.");
-        return;
-      }
-      setResendMessage(data?.message ?? "We sent another confirmation email.");
-    } catch {
-      setResendError("Could not resend confirmation email. Please try again.");
-    } finally {
-      setResendLoading(false);
-    }
-  };
-
-  if (pendingEmail) {
-    return (
-      <main className="min-h-screen w-full bg-mesh px-4 py-10 text-slate-900">
-        <div className="mx-auto flex min-h-[calc(100vh-5rem)] max-w-xl flex-col items-center justify-center">
-          <div className="w-full rounded-xl border border-slate-200 bg-white p-8 text-center shadow-lg">
-            <Mail className="mx-auto mb-4 h-12 w-12 text-slate-700" aria-hidden />
-            <h1 className="text-2xl font-semibold">Check your email</h1>
-            <p className="mt-3 text-sm leading-6 text-slate-600">
-              We sent a confirmation link to{" "}
-              <span className="font-medium text-slate-900">{pendingEmail}</span>. Click the link in
-              that email to finish creating your workspace.
-            </p>
-            <p className="mt-4 text-sm text-slate-500">
-              The link expires in 24 hours. If you do not see the email, check your spam folder.
-            </p>
-            <div className="mt-6 space-y-3">
-              <button
-                type="button"
-                onClick={handleResend}
-                disabled={resendLoading}
-                className="inline-flex w-full items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-800 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {resendLoading ? "Sending..." : "Resend confirmation email"}
-              </button>
-              {resendMessage && (
-                <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800" role="status">
-                  {resendMessage}
-                </p>
-              )}
-              {resendError && (
-                <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">
-                  {resendError}
-                </p>
-              )}
-            </div>
-          </div>
-        </div>
-      </main>
-    );
-  }
 
   return (
     <main className="min-h-screen w-full bg-mesh px-4 py-8 text-slate-900 sm:py-10">
@@ -265,6 +205,15 @@ export default function SignupPage() {
               />
             </div>
 
+            {TURNSTILE_SITE_KEY ? (
+              <TurnstileWidget
+                siteKey={TURNSTILE_SITE_KEY}
+                onToken={setTurnstileToken}
+                resetSignal={turnstileResetSignal}
+                action={TURNSTILE_SIGNUP_ACTION}
+              />
+            ) : null}
+
             {error && (
               <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">
                 {error}
@@ -273,10 +222,10 @@ export default function SignupPage() {
 
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || (Boolean(TURNSTILE_SITE_KEY) && !turnstileToken)}
               className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-slate-800 px-4 py-3 font-semibold text-white transition-colors hover:bg-slate-900 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {loading ? "Sending confirmation email..." : "Create workspace"}
+              {loading ? "Creating your shop..." : "Create workspace"}
               {!loading && <ArrowRight className="h-4 w-4" aria-hidden />}
             </button>
           </form>

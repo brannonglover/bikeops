@@ -69,7 +69,7 @@ function capturePostHog(event: string, properties: Record<string, unknown>) {
   posthog.capture(event, { site: "bikeopsco", ...properties });
 }
 
-/** The sign-up form was submitted and the confirmation email was sent. */
+/** The sign-up form was submitted (before the server answers). */
 export function trackSignupSubmitted(subdomain: string) {
   capturePostHog("signup_submitted", { shop_subdomain: subdomain });
 }
@@ -79,18 +79,27 @@ export function trackSignupFailed(step: "submit" | "verify", reason: string) {
 }
 
 /**
- * The owner confirmed their email and the shop now exists. This is the
- * Google Ads conversion. The verification token is single-use, so this fires
- * once per shop; transaction_id lets Google drop any duplicate anyway.
+ * The shop now exists. This is the Google Ads conversion. It fires once, from
+ * the sign-up page, right before the browser leaves for the new shop, so it
+ * resolves when Google confirms the hit (or after a second at most) and the
+ * page can navigate without cutting it off. transaction_id lets Google drop
+ * any duplicate.
  */
-export function trackSignupCompleted(shop: { id: string; subdomain?: string }) {
+export function trackSignupCompleted(shop: { id: string; subdomain?: string }): Promise<void> {
   capturePostHog("signup_completed", { shop_id: shop.id, shop_subdomain: shop.subdomain });
 
   if (!GOOGLE_ADS_SIGNUP_LABEL || !ensureGtag()) {
-    return;
+    return Promise.resolve();
   }
-  window.gtag!("event", "conversion", {
-    send_to: `${GOOGLE_ADS_ID}/${GOOGLE_ADS_SIGNUP_LABEL}`,
-    transaction_id: shop.id,
+  return new Promise((resolve) => {
+    const timer = window.setTimeout(resolve, 1000);
+    window.gtag!("event", "conversion", {
+      send_to: `${GOOGLE_ADS_ID}/${GOOGLE_ADS_SIGNUP_LABEL}`,
+      transaction_id: shop.id,
+      event_callback: () => {
+        window.clearTimeout(timer);
+        resolve();
+      },
+    });
   });
 }
