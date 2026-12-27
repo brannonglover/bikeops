@@ -75,6 +75,8 @@ export function EstimateTab({ job, onJobUpdated }: { job: Job; onJobUpdated?: (j
   const [loadError, setLoadError] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ tone: "ok" | "warn" | "error"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  /** The open estimate staff are adding items to. */
+  const [addingToId, setAddingToId] = useState<string | null>(null);
 
   const bikes = useMemo(() => bikeRefs(job), [job]);
   const multiBike = bikes.length > 1;
@@ -102,6 +104,8 @@ export function EstimateTab({ job, onJobUpdated }: { job: Job; onJobUpdated?: (j
 
   const open = estimates?.find((e) => e.status === "SENT") ?? null;
   const past = estimates?.filter((e) => e.status !== "SENT") ?? [];
+  const jobOpen = job.stage !== "PENDING_APPROVAL" && !CLOSED_STAGES.has(job.stage);
+  const adding = jobOpen && open !== null && addingToId === open.id;
 
   async function copyLink() {
     try {
@@ -159,21 +163,25 @@ export function EstimateTab({ job, onJobUpdated }: { job: Job; onJobUpdated?: (j
       await Promise.all([load(), refreshJob()]);
     } catch (e) {
       setNotice({ tone: "error", text: e instanceof Error ? e.message : "Could not save the answer" });
+      void load();
     } finally {
       setBusy(false);
     }
   }
 
+  /** Sends a new estimate, or adds the drafted items to the one that's open. */
   async function send(draft: { items: DraftItem[]; message: string; waitOnCustomer: boolean }) {
+    const addingTo = adding ? open : null;
     setBusy(true);
     setNotice(null);
     try {
-      const res = await fetch(`/api/jobs/${job.id}/estimates`, {
+      const url = `/api/jobs/${job.id}/estimates${addingTo ? `/${addingTo.id}/items` : ""}`;
+      const res = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           message: draft.message.trim() || null,
-          waitOnCustomer: draft.waitOnCustomer,
+          ...(!addingTo && { waitOnCustomer: draft.waitOnCustomer }),
           items: draft.items.map((i) => {
             const common = { quantity: i.quantity, unitPrice: i.unitPrice, jobBikeId: i.jobBikeId };
             if (i.source === "service") return { serviceId: i.refId, ...common };
@@ -192,18 +200,21 @@ export function EstimateTab({ job, onJobUpdated }: { job: Job; onJobUpdated?: (j
         : [];
       setNotice(
         d && (d.sms || d.email)
-          ? { tone: "ok", text: `Estimate sent by ${channels.join(" and ")}.` }
+          ? { tone: "ok", text: `${addingTo ? "Updated estimate" : "Estimate"} sent by ${channels.join(" and ")}.` }
           : {
               tone: "warn",
-              text: `Estimate saved, but it wasn't sent: ${
+              text: `${addingTo ? "Items added, but the update" : "Estimate saved, but it"} wasn't sent: ${
                 d?.notSentReason ?? "delivery failed."
               } Copy the customer link and send it yourself.`,
             }
       );
+      setAddingToId(null);
       await Promise.all([load(), refreshJob()]);
       return true;
     } catch (e) {
       setNotice({ tone: "error", text: e instanceof Error ? e.message : "Could not send the estimate" });
+      // The customer may have answered in the meantime; the draft stays, as a new estimate.
+      void load();
       return false;
     } finally {
       setBusy(false);
@@ -242,8 +253,11 @@ export function EstimateTab({ job, onJobUpdated }: { job: Job; onJobUpdated?: (j
         </div>
       )}
 
-      {open ? (
+      {open && (
         <OpenEstimate
+          key={open.id}
+          adding={adding}
+          onAdd={jobOpen ? () => setAddingToId(open.id) : undefined}
           bikes={bikes}
           estimate={open}
           busy={busy}
@@ -251,7 +265,8 @@ export function EstimateTab({ job, onJobUpdated }: { job: Job; onJobUpdated?: (j
           onWithdraw={() => void withdraw(open)}
           onRecord={(decisions) => void recordAnswer(open, decisions)}
         />
-      ) : job.stage === "PENDING_APPROVAL" ? (
+      )}
+      {open && !adding ? null : job.stage === "PENDING_APPROVAL" ? (
         <p className="text-sm text-slate-500">Confirm the booking before sending an estimate.</p>
       ) : CLOSED_STAGES.has(job.stage) ? (
         <p className="text-sm text-slate-500">This job is closed, so estimates can&apos;t be sent.</p>
@@ -262,6 +277,8 @@ export function EstimateTab({ job, onJobUpdated }: { job: Job; onJobUpdated?: (j
           busy={busy}
           alreadyWaiting={job.stage === "WAITING_ON_CUSTOMER"}
           hasCustomer={Boolean(job.customerId)}
+          addingToTotal={adding && open ? open.total : null}
+          onCancel={() => setAddingToId(null)}
           onSend={send}
         />
       )}
@@ -380,6 +397,8 @@ function OpenEstimate({
   bikes,
   estimate,
   busy,
+  adding,
+  onAdd,
   onCopyLink,
   onWithdraw,
   onRecord,
@@ -387,6 +406,10 @@ function OpenEstimate({
   bikes: EstimateBikeRef[];
   estimate: SerializedEstimate;
   busy: boolean;
+  /** Items are being added below, so the other actions step aside. */
+  adding: boolean;
+  /** Absent when the job can't take more items. */
+  onAdd?: () => void;
   onCopyLink: () => void;
   onWithdraw: () => void;
   onRecord: (decisions: Record<string, "APPROVED" | "DECLINED">) => void;
@@ -477,8 +500,18 @@ function OpenEstimate({
           </button>
           {!allDecided && <span className="text-xs text-slate-500">Choose approve or decline for each item.</span>}
         </div>
-      ) : (
+      ) : adding ? null : (
         <div className="mt-3 flex flex-wrap gap-2">
+          {onAdd && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={onAdd}
+              className="rounded-lg bg-blue-600 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+            >
+              Add items
+            </button>
+          )}
           <button
             type="button"
             onClick={onCopyLink}
@@ -504,7 +537,7 @@ function OpenEstimate({
           </button>
         </div>
       )}
-      {!recording && (
+      {!recording && !adding && (
         <p className="mt-2 text-xs text-slate-500">
           Customer answered by phone or at the counter? Use Record answer.
         </p>
@@ -519,6 +552,8 @@ function EstimateBuilder({
   busy,
   alreadyWaiting,
   hasCustomer,
+  addingToTotal,
+  onCancel,
   onSend,
 }: {
   bikes: EstimateBikeRef[];
@@ -526,6 +561,9 @@ function EstimateBuilder({
   busy: boolean;
   alreadyWaiting: boolean;
   hasCustomer: boolean;
+  /** Total of the open estimate these items join; null for a new estimate. */
+  addingToTotal: number | null;
+  onCancel: () => void;
   onSend: (draft: { items: DraftItem[]; message: string; waitOnCustomer: boolean }) => Promise<boolean>;
 }) {
   const [items, setItems] = useState<DraftItem[]>([]);
@@ -580,7 +618,9 @@ function EstimateBuilder({
     return filtered.slice(0, 8);
   }, [mode, search, services, products]);
 
-  const total = items.reduce((sum, i) => sum + i.unitPrice * i.quantity, 0);
+  const adding = addingToTotal !== null;
+  const draftTotal = items.reduce((sum, i) => sum + i.unitPrice * i.quantity, 0);
+  const total = draftTotal + (addingToTotal ?? 0);
 
   function addCatalog(entry: CatalogEntry) {
     setItems((prev) => [
@@ -616,10 +656,13 @@ function EstimateBuilder({
   return (
     <section className="space-y-4">
       <div>
-        <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-500">New estimate</h3>
+        <h3 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
+          {adding ? "Add to this estimate" : "New estimate"}
+        </h3>
         <p className="mt-1 text-sm text-slate-600">
-          Add the work you recommend. The customer approves or declines each item from their phone, and
-          approved items go straight onto the invoice. Nothing is billed until they approve.
+          {adding
+            ? "These items join the estimate the customer already has, and they're sent the updated version to review."
+            : "Add the work you recommend. The customer approves or declines each item from their phone, and approved items go straight onto the invoice. Nothing is billed until they approve."}
         </p>
         {!hasCustomer && (
           <p className="mt-2 text-sm text-amber-800">
@@ -799,7 +842,7 @@ function EstimateBuilder({
             </div>
           ))}
           <div className="flex items-center justify-between px-3 py-2">
-            <span className="text-sm font-semibold text-slate-700">Estimate total</span>
+            <span className="text-sm font-semibold text-slate-700">{adding ? "New estimate total" : "Estimate total"}</span>
             <Price amount={total} variant="total" />
           </div>
         </div>
@@ -819,7 +862,7 @@ function EstimateBuilder({
         />
       </div>
 
-      {!alreadyWaiting && (
+      {!alreadyWaiting && !adding && (
         <label className="flex items-start gap-2 text-sm text-slate-700">
           <input
             type="checkbox"
@@ -846,8 +889,22 @@ function EstimateBuilder({
         }}
         className="w-full rounded-xl bg-blue-600 px-4 py-3 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
       >
-        {busy ? "Sending…" : items.length === 0 ? "Add items to send" : `Send estimate · $${total.toFixed(2)}`}
+        {busy
+          ? "Sending…"
+          : items.length === 0
+            ? "Add items to send"
+            : `${adding ? "Send updated estimate" : "Send estimate"} · $${total.toFixed(2)}`}
       </button>
+      {adding && (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={onCancel}
+          className="w-full rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:text-slate-800 disabled:opacity-50"
+        >
+          Cancel
+        </button>
+      )}
     </section>
   );
 }
