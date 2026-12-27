@@ -2,8 +2,21 @@
 
 import Link from "next/link";
 import { Loader2 } from "lucide-react";
-import { signIn } from "next-auth/react";
-import { useEffect, useState } from "react";
+import { getSession, signIn, useSession } from "next-auth/react";
+import { useEffect, useRef, useState } from "react";
+
+/**
+ * True once the browser really holds a session. signIn() alone is not enough: a
+ * refused CSRF check also reports ok, so the session is read back, and tried
+ * once more if it is missing.
+ */
+async function signInWithToken(token: string): Promise<boolean> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await signIn("signup-token", { token, redirect: false });
+    if ((await getSession())?.user) return true;
+  }
+  return false;
+}
 
 /**
  * First stop on the new shop's own subdomain, straight after sign-up. Swaps the
@@ -11,9 +24,18 @@ import { useEffect, useState } from "react";
  * shop. If that fails (an old or reused link), the owner signs in as usual.
  */
 export default function SignupWelcomePage() {
+  const { status } = useSession();
   const [failed, setFailed] = useState(false);
 
+  // The token leaves the address bar below, so a second run of the effect
+  // (React does this in development) must not read it as missing.
+  const startedRef = useRef(false);
+
   useEffect(() => {
+    // On a brand-new subdomain the first session check also sets the CSRF cookie.
+    // Signing in before it returns would race it for that cookie and be refused.
+    if (status === "loading" || startedRef.current) return;
+    startedRef.current = true;
     const token = new URLSearchParams(window.location.search).get("token");
     // Keep the token out of history and out of anything the page reports.
     window.history.replaceState(null, "", "/signup/welcome");
@@ -22,23 +44,13 @@ export default function SignupWelcomePage() {
       return;
     }
 
-    let cancelled = false;
-    signIn("signup-token", { token, redirect: false })
-      .then((result) => {
-        if (cancelled) return;
-        if (result?.ok && !result.error) {
-          window.location.replace("/");
-        } else {
-          setFailed(true);
-        }
+    signInWithToken(token)
+      .then((signedIn) => {
+        if (signedIn) window.location.replace("/");
+        else setFailed(true);
       })
-      .catch(() => {
-        if (!cancelled) setFailed(true);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+      .catch(() => setFailed(true));
+  }, [status]);
 
   return (
     <main className="min-h-screen w-full bg-mesh px-4 py-10 text-slate-900">

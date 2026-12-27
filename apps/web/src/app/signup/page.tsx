@@ -3,11 +3,13 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useMemo, useRef, useState } from "react";
 import { TurnstileWidget } from "@/components/TurnstileWidget";
 import {
+  trackSignupBotCheck,
   trackSignupCompleted,
   trackSignupFailed,
+  trackSignupStarted,
   trackSignupSubmitted,
 } from "@/lib/signup-tracking";
 import { TURNSTILE_SIGNUP_ACTION } from "@/lib/turnstile-action";
@@ -35,6 +37,14 @@ export default function SignupPage() {
   const [loading, setLoading] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [turnstileResetSignal, setTurnstileResetSignal] = useState(0);
+
+  // Each funnel step is reported once per visit, not on every keystroke or retry.
+  const reportedRef = useRef(new Set<string>());
+  const reportOnce = (step: string, report: () => void) => {
+    if (reportedRef.current.has(step)) return;
+    reportedRef.current.add(step);
+    report();
+  };
 
   const previewSubdomain = useMemo(
     () => slugifySubdomain(subdomain || shopName) || "your-shop",
@@ -70,7 +80,7 @@ export default function SignupPage() {
       const data = await response.json();
       if (!response.ok || typeof data?.welcomeUrl !== "string") {
         setError(data?.error ?? "Could not create your shop.");
-        trackSignupFailed("submit", String(response.status));
+        trackSignupFailed("submit", data?.reason ?? String(response.status));
         // A Turnstile token is single-use; get a fresh one for the retry.
         setTurnstileResetSignal((n) => n + 1);
         setLoading(false);
@@ -118,7 +128,11 @@ export default function SignupPage() {
 
         <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-lg sm:p-8">
           <h2 className="text-xl font-semibold text-slate-950">Start your workspace</h2>
-          <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+          <form
+            onSubmit={handleSubmit}
+            onInput={() => reportOnce("started", trackSignupStarted)}
+            className="mt-6 space-y-4"
+          >
             <div>
               <label htmlFor="shopName" className="mb-1 block text-sm font-medium text-slate-700">
                 Shop name
@@ -208,7 +222,11 @@ export default function SignupPage() {
             {TURNSTILE_SITE_KEY ? (
               <TurnstileWidget
                 siteKey={TURNSTILE_SITE_KEY}
-                onToken={setTurnstileToken}
+                onToken={(token) => {
+                  setTurnstileToken(token);
+                  if (token) reportOnce("bot_passed", () => trackSignupBotCheck("passed"));
+                }}
+                onError={() => reportOnce("bot_error", () => trackSignupBotCheck("error"))}
                 resetSignal={turnstileResetSignal}
                 action={TURNSTILE_SIGNUP_ACTION}
               />

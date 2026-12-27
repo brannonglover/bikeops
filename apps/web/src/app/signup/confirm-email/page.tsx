@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { CheckCircle2, Loader2, XCircle } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type State = "loading" | "done" | "invalid";
 
@@ -10,7 +10,12 @@ type State = "loading" | "done" | "invalid";
 export default function ConfirmEmailPage() {
   const [state, setState] = useState<State>("loading");
 
+  // Runs once: the token leaves the address bar, so a second run would miss it.
+  const startedRef = useRef(false);
+
   useEffect(() => {
+    if (startedRef.current) return;
+    startedRef.current = true;
     const token = new URLSearchParams(window.location.search).get("token");
     window.history.replaceState(null, "", "/signup/confirm-email");
     if (!token) {
@@ -18,21 +23,13 @@ export default function ConfirmEmailPage() {
       return;
     }
 
-    let cancelled = false;
     fetch("/api/signup/confirm-email", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ token }),
     })
-      .then((response) => {
-        if (!cancelled) setState(response.ok ? "done" : "invalid");
-      })
-      .catch(() => {
-        if (!cancelled) setState("invalid");
-      });
-    return () => {
-      cancelled = true;
-    };
+      .then((response) => setState(response.ok ? "done" : "invalid"))
+      .catch(() => setState("invalid"));
   }, []);
 
   return (

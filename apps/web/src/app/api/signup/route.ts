@@ -6,7 +6,13 @@ import {
   isReservedSubdomain,
   normalizeShopSubdomain,
 } from "@/lib/tenant-domain";
-import { sendOwnerEmailConfirmation, sendPlatformSignupNotification } from "@/lib/email";
+import { prisma } from "@/lib/db";
+import {
+  sendOwnerEmailConfirmation,
+  sendPlatformSignupNotification,
+  sendSignupVerificationEmail,
+} from "@/lib/email";
+import { logSignupAttempt } from "@/lib/signup-log";
 import {
   isSubdomainTaken,
   buildTenantUrl,
@@ -14,7 +20,10 @@ import {
   createShopWithOwner,
   createSignupLoginToken,
   createEmailVerificationToken,
+  createSignupVerificationToken,
   getEmailVerificationUrl,
+  getSignupVerificationExpiry,
+  getSignupVerificationUrl,
 } from "@/lib/signup-verification";
 import { getRequestClientIp, getTurnstileSecretKey, verifyTurnstileToken } from "@/lib/turnstile";
 import { TURNSTILE_SIGNUP_ACTION } from "@/lib/turnstile-action";
@@ -38,8 +47,12 @@ const signupSchema = z.object({
   ownerName: z.string().trim().min(2, "Your name is required").max(120),
   email: z.string().trim().email("A valid email is required").transform((value) => value.toLowerCase()),
   password: z.string().min(8, "Password must be at least 8 characters").max(128),
-  turnstileToken: z.string().optional(),
+  // The web form always sends this (null until the check passes); the phone app
+  // never does.
+  turnstileToken: z.string().nullish(),
 });
+
+type SignupDetails = z.infer<typeof signupSchema>;
 
 export async function POST(request: NextRequest) {
   let body: unknown;
@@ -49,13 +62,28 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid JSON in request body" }, { status: 400 });
   }
 
+  const fields = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
+  const client = "turnstileToken" in fields ? "web" : "app";
+  const triedSubdomain =
+    typeof fields.subdomain === "string" ? fields.subdomain.slice(0, 40) : undefined;
+  const fail = (status: number, reason: string, error: string) => {
+    logSignupAttempt(request, { client, outcome: "failed", reason, subdomain: triedSubdomain });
+    return NextResponse.json({ error, reason }, { status });
+  };
+
   const parsed = signupSchema.safeParse(body);
   if (!parsed.success) {
-    const message = parsed.error.issues[0]?.message ?? "Invalid signup details";
-    return NextResponse.json({ error: message }, { status: 400 });
+    const issue = parsed.error.issues[0];
+    return fail(
+      400,
+      `invalid_${String(issue?.path[0] ?? "details")}`,
+      issue?.message ?? "Invalid signup details",
+    );
   }
 
   const { shopName, subdomain, ownerName, email, password, turnstileToken } = parsed.data;
+
+  if (client === "app") return startEmailedSignup(request, parsed.data, fail);
 
   // The shop now exists the moment the form is sent, with no email step in
   // between, so the bot check is what keeps scripts from minting shops. It is
@@ -67,15 +95,12 @@ export async function POST(request: NextRequest) {
       TURNSTILE_SIGNUP_ACTION,
     );
     if (!check.ok) {
-      return NextResponse.json(
-        { error: "We could not confirm you are human. Please try again." },
-        { status: 403 },
-      );
+      return fail(403, "bot_check", "We could not confirm you are human. Please try again.");
     }
   }
 
   if (await isSubdomainTaken(subdomain)) {
-    return NextResponse.json({ error: "That subdomain is already taken" }, { status: 409 });
+    return fail(409, "subdomain_taken", "That subdomain is already taken");
   }
 
   const passwordHash = await bcrypt.hash(password, 12);
@@ -89,11 +114,13 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     // Two people claiming the same subdomain at once: the unique key decides.
     if ((error as { code?: string })?.code === "P2002") {
-      return NextResponse.json({ error: "That subdomain is already taken" }, { status: 409 });
+      return fail(409, "subdomain_taken", "That subdomain is already taken");
     }
     console.error("POST /api/signup create error:", error);
-    return NextResponse.json({ error: "Could not create your shop" }, { status: 500 });
+    return fail(500, "server_error", "Could not create your shop");
   }
+
+  logSignupAttempt(request, { client, outcome: "shop_created", subdomain: shop.subdomain });
 
   const loginUrl = buildTenantUrl(request, shop.subdomain, "/login");
   const loginToken = createSignupLoginToken(shop.ownerUserId, shop.id);
@@ -138,8 +165,72 @@ export async function POST(request: NextRequest) {
 }
 
 /**
- * Confirms a link from the old flow, where the shop was only created once the
- * owner clicked through from their inbox. Kept so links already sent still work.
+ * Sign-up from the phone app, which cannot show the bot check. The shop is only
+ * created once the owner opens the link in their inbox, and that step is what
+ * keeps scripts out here. The response shape is what released app versions read.
+ */
+async function startEmailedSignup(
+  request: NextRequest,
+  details: SignupDetails,
+  fail: (status: number, reason: string, error: string) => NextResponse,
+) {
+  const { shopName, subdomain, ownerName, email, password } = details;
+
+  if (await isSubdomainTaken(subdomain)) {
+    return fail(409, "subdomain_taken", "That subdomain is already taken");
+  }
+
+  const passwordHash = await bcrypt.hash(password, 12);
+  const token = createSignupVerificationToken();
+
+  try {
+    await prisma.$transaction(async (tx) => {
+      await tx.pendingSignup.deleteMany({ where: { OR: [{ email }, { subdomain }] } });
+      await tx.pendingSignup.create({
+        data: {
+          token,
+          shopName,
+          subdomain,
+          ownerName,
+          email,
+          passwordHash,
+          expiresAt: getSignupVerificationExpiry(),
+        },
+      });
+    });
+  } catch (error) {
+    console.error("POST /api/signup pending create error:", error);
+    return fail(500, "server_error", "Could not start signup");
+  }
+
+  const emailResult = await sendSignupVerificationEmail({
+    ownerName,
+    ownerEmail: email,
+    shopName,
+    verificationUrl: getSignupVerificationUrl(token, request),
+  });
+  if (!emailResult.ok) {
+    await prisma.pendingSignup.deleteMany({ where: { token } }).catch(() => {});
+    return fail(
+      503,
+      "email_failed",
+      "Could not send verification email. Please check your email address and try again.",
+    );
+  }
+
+  logSignupAttempt(request, { client: "app", outcome: "confirmation_sent", subdomain });
+  return NextResponse.json(
+    {
+      message: "Check your email to confirm your address and finish creating your workspace.",
+      email,
+    },
+    { status: 202 },
+  );
+}
+
+/**
+ * Finishes a sign-up from its emailed link: the phone app's, and any web link
+ * sent before the web form started creating shops straight away.
  */
 const verifySchema = z.object({
   token: z.string().min(1),
@@ -160,10 +251,17 @@ export async function PUT(request: NextRequest) {
 
   const result = await completeSignupFromToken(parsed.data.token);
   if (!result.ok) {
+    logSignupAttempt(request, { client: "email_link", outcome: "failed", reason: result.reason });
     const status =
       result.reason === "expired" ? 410 : result.reason === "subdomain_taken" ? 409 : 400;
     return NextResponse.json({ error: result.reason }, { status });
   }
+
+  logSignupAttempt(request, {
+    client: "email_link",
+    outcome: "shop_created",
+    subdomain: result.shop.subdomain,
+  });
 
   const loginUrl = buildTenantUrl(request, result.shop.subdomain, "/login");
 
