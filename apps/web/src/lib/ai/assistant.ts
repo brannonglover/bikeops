@@ -137,12 +137,33 @@ function parseTurn(raw: string): AssistantTurn | null {
  * no one from the shop has already replied: the assistant must never talk over
  * a conversation a person has started.
  */
-async function assistantMaySpeak(conversation: {
-  id: string;
-  aiAssistantState: AiAssistantState;
-}): Promise<boolean> {
+async function assistantMaySpeak(
+  conversation: {
+    id: string;
+    shopId: string;
+    customerId: string;
+    aiAssistantState: AiAssistantState;
+  },
+  trigger: AssistantTrigger
+): Promise<boolean> {
   if (conversation.aiAssistantState === "ACTIVE") return true;
   if (conversation.aiAssistantState !== "OFF") return false;
+
+  // A text opens a conversation only from someone who has never phoned the
+  // shop. A caller is handled through the call itself: answered by a person,
+  // or picked up by the missed-call outreach, which leaves the thread ACTIVE
+  // so their follow-up texts are answered above.
+  if (trigger === "inbound_sms") {
+    const priorCall = await prisma.call.findFirst({
+      where: {
+        shopId: conversation.shopId,
+        customerId: conversation.customerId,
+        direction: "INBOUND",
+      },
+      select: { id: true },
+    });
+    if (priorCall) return false;
+  }
 
   const humanReply = await prisma.message.findFirst({
     where: {
@@ -153,6 +174,31 @@ async function assistantMaySpeak(conversation: {
     select: { id: true },
   });
   return !humanReply;
+}
+
+/**
+ * Whether this customer already has a booking with the shop: an open job (any
+ * stage short of completed or cancelled) or a booking request waiting on
+ * capacity. The assistant exists to turn an enquiry into a booking, so once
+ * one exists there is nothing for it to do — the shop handles the thread.
+ */
+async function customerHasBooking(shopId: string, customerId: string): Promise<boolean> {
+  const [openJob, waitlisted] = await Promise.all([
+    prisma.job.findFirst({
+      where: {
+        shopId,
+        customerId,
+        archivedAt: null,
+        stage: { notIn: ["COMPLETED", "CANCELLED"] },
+      },
+      select: { id: true },
+    }),
+    prisma.waitlistEntry.findFirst({
+      where: { shopId, customerId, status: "WAITING", archivedAt: null },
+      select: { id: true },
+    }),
+  ]);
+  return Boolean(openJob || waitlisted);
 }
 
 async function notifyStaffOfHandoff({
@@ -318,8 +364,15 @@ export async function runAssistantTurn({
     });
     if (!conversation) return { ok: false, reason: "no-conversation" };
     if (conversation.archived) return { ok: false, reason: "archived" };
-    if (!(await assistantMaySpeak(conversation))) {
+    const maySpeak = await assistantMaySpeak(
+      { ...conversation, shopId, customerId: conversation.customer.id },
+      trigger
+    );
+    if (!maySpeak) {
       return { ok: false, reason: `state:${conversation.aiAssistantState}` };
+    }
+    if (await customerHasBooking(shopId, conversation.customer.id)) {
+      return { ok: false, reason: "customer-has-booking" };
     }
 
     const shop = await prisma.shop.findUnique({

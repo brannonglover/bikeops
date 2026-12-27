@@ -109,8 +109,14 @@ export function EstimateApprovalCard({
       );
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(data.error ?? "Something went wrong. Please try again or contact the shop.");
-        if (res.status === 409) void load();
+        // Every item on screen was decided, so the shop added some since it loaded.
+        const itemsAdded = data.code === "decision_required";
+        setError(
+          itemsAdded
+            ? "The shop just added to this estimate. Please review the new items, then send your answer."
+            : (data.error ?? "Something went wrong. Please try again or contact the shop.")
+        );
+        if (itemsAdded || res.status === 409) void load();
         return;
       }
       setAnswered(data.estimate as SerializedEstimate);

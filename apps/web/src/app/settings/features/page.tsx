@@ -624,7 +624,7 @@ export default function FeatureSettingsPage() {
           <div className="space-y-3 border-t border-surface-border pt-4">
             <ToggleRow
               title="AI assistant"
-              description="Texts customers who reach voicemail or hang up, and answers incoming texts, to find out what they need. It stops the moment you reply in a thread. Needs Chat switched on."
+              description="Texts customers who reach voicemail or hang up, and answers texts from new customers who have not called, to find out what they need. It stays out of threads you have replied to and customers who already have a booking. Needs Chat switched on."
               checked={features.aiAssistantEnabled}
               disabled={featuresSaving || !features.chatEnabled}
               onChange={(v) => setFeatureFlag("aiAssistantEnabled", v)}

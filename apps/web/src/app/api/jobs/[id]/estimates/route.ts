@@ -11,6 +11,7 @@ import {
   publishEstimateJobEvent,
   serializeEstimate,
 } from "@/lib/job-estimates";
+import { estimateItemsSchema } from "@/lib/estimate-item-schema";
 
 type Params = { params: { id: string } };
 
@@ -42,25 +43,9 @@ export async function GET(request: NextRequest, { params }: Params) {
   }
 }
 
-const quantity = z.number().int().min(1).max(999).optional();
-const unitPrice = z.number().min(0).max(100000);
-const jobBikeId = z.string().min(1).nullable().optional();
-
-const itemSchema = z.union([
-  z.object({ serviceId: z.string().min(1), quantity, unitPrice: unitPrice.optional(), jobBikeId }),
-  z.object({ productId: z.string().min(1), quantity, unitPrice: unitPrice.optional(), jobBikeId }),
-  z.object({
-    name: z.string().trim().min(1).max(200),
-    description: z.string().max(1000).nullable().optional(),
-    unitPrice,
-    quantity,
-    jobBikeId,
-  }),
-]);
-
 const createSchema = z.object({
   message: z.string().max(2000).nullable().optional(),
-  items: z.array(itemSchema).min(1).max(50),
+  items: estimateItemsSchema,
   waitOnCustomer: z.boolean().optional().default(true),
 });
 

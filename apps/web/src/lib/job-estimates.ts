@@ -152,37 +152,11 @@ async function moveJobStageForEstimate(
   await tx.job.update({ where: { id: job.id, shopId: job.shopId }, data });
 }
 
-export async function createEstimate(input: {
-  shopId: string;
-  jobId: string;
-  message?: string | null;
-  items: EstimateItemInput[];
-  /** Move the job to WAITING_ON_CUSTOMER until the customer answers. */
-  waitOnCustomer: boolean;
-}): Promise<{ estimate: EstimateWithItems; stageChanged: boolean }> {
-  const { shopId, jobId } = input;
-  if (input.items.length === 0) {
-    throw new EstimateError("no_items", "Add at least one item to the estimate.", 400);
-  }
-
-  const job = await prisma.job.findFirst({
-    where: { id: jobId, shopId },
-    select: { id: true, shopId: true, stage: true, workingOnJobBikeId: true },
-  });
-  if (!job) throw new EstimateError("job_not_found", "Job not found", 404);
-  if (!ESTIMATE_SENDABLE_STAGES.includes(job.stage)) {
-    throw new EstimateError(
-      "job_not_open",
-      job.stage === "PENDING_APPROVAL"
-        ? "Confirm the booking before sending an estimate."
-        : "Estimates can only be sent on open jobs.",
-      409
-    );
-  }
-
-  const serviceIds = input.items.flatMap((i) => ("serviceId" in i ? [i.serviceId] : []));
-  const productIds = input.items.flatMap((i) => ("productId" in i ? [i.productId] : []));
-  const jobBikeIds = input.items.flatMap((i) => (i.jobBikeId ? [i.jobBikeId] : []));
+/** Checks each requested line against the shop's catalog and the job's bikes, and fixes its name and price as quoted. */
+async function buildEstimateItemRows(shopId: string, jobId: string, items: EstimateItemInput[]) {
+  const serviceIds = items.flatMap((i) => ("serviceId" in i ? [i.serviceId] : []));
+  const productIds = items.flatMap((i) => ("productId" in i ? [i.productId] : []));
+  const jobBikeIds = items.flatMap((i) => (i.jobBikeId ? [i.jobBikeId] : []));
   const [services, products, jobBikes] = await Promise.all([
     serviceIds.length
       ? prisma.service.findMany({ where: { shopId, id: { in: serviceIds } } })
@@ -198,7 +172,7 @@ export async function createEstimate(input: {
   const productById = new Map(products.map((p) => [p.id, p]));
   const jobBikeIdSet = new Set(jobBikes.map((b) => b.id));
 
-  const itemRows = input.items.map((item, sortOrder) => {
+  return items.map((item, sortOrder) => {
     if (item.jobBikeId && !jobBikeIdSet.has(item.jobBikeId)) {
       throw new EstimateError("bike_not_found", "Bike not found on this job", 404);
     }
@@ -241,6 +215,37 @@ export async function createEstimate(input: {
       unitPrice: roundCurrency(item.unitPrice),
     };
   });
+}
+
+export async function createEstimate(input: {
+  shopId: string;
+  jobId: string;
+  message?: string | null;
+  items: EstimateItemInput[];
+  /** Move the job to WAITING_ON_CUSTOMER until the customer answers. */
+  waitOnCustomer: boolean;
+}): Promise<{ estimate: EstimateWithItems; stageChanged: boolean }> {
+  const { shopId, jobId } = input;
+  if (input.items.length === 0) {
+    throw new EstimateError("no_items", "Add at least one item to the estimate.", 400);
+  }
+
+  const job = await prisma.job.findFirst({
+    where: { id: jobId, shopId },
+    select: { id: true, shopId: true, stage: true, workingOnJobBikeId: true },
+  });
+  if (!job) throw new EstimateError("job_not_found", "Job not found", 404);
+  if (!ESTIMATE_SENDABLE_STAGES.includes(job.stage)) {
+    throw new EstimateError(
+      "job_not_open",
+      job.stage === "PENDING_APPROVAL"
+        ? "Confirm the booking before sending an estimate."
+        : "Estimates can only be sent on open jobs.",
+      409
+    );
+  }
+
+  const itemRows = await buildEstimateItemRows(shopId, jobId, input.items);
 
   return prisma.$transaction(async (tx) => {
     const open = await tx.jobEstimate.findFirst({
@@ -250,7 +255,7 @@ export async function createEstimate(input: {
     if (open) {
       throw new EstimateError(
         "estimate_open",
-        "This job already has an estimate waiting on the customer. Withdraw it first.",
+        "This job already has an estimate waiting on the customer. Add to it instead.",
         409
       );
     }
@@ -278,6 +283,61 @@ export async function createEstimate(input: {
       include: estimateInclude,
     });
     return { estimate, stageChanged };
+  });
+}
+
+/**
+ * Add lines to an estimate the customer hasn't answered. The job's stage is
+ * left alone: it was settled when the estimate first went out.
+ */
+export async function addEstimateItems(input: {
+  shopId: string;
+  jobId: string;
+  estimateId: string;
+  /** Added below the note already on the estimate. */
+  message?: string | null;
+  items: EstimateItemInput[];
+}): Promise<{ estimate: EstimateWithItems }> {
+  const { shopId, jobId, estimateId } = input;
+  if (input.items.length === 0) {
+    throw new EstimateError("no_items", "Add at least one item to the estimate.", 400);
+  }
+  const job = await prisma.job.findFirst({ where: { id: jobId, shopId }, select: { stage: true } });
+  if (!job) throw new EstimateError("job_not_found", "Job not found", 404);
+  if (!ESTIMATE_SENDABLE_STAGES.includes(job.stage)) {
+    throw new EstimateError("job_not_open", "Estimates can only be changed on open jobs.", 409);
+  }
+  const itemRows = await buildEstimateItemRows(shopId, jobId, input.items);
+
+  return prisma.$transaction(async (tx) => {
+    // Takes the row lock an answer also needs, so lines can't slip into an
+    // estimate the customer is answering at the same moment.
+    const claimed = await tx.jobEstimate.updateMany({
+      where: { id: estimateId, shopId, jobId, status: "SENT" },
+      data: { sentAt: new Date() },
+    });
+    if (claimed.count === 0) {
+      throw new EstimateError(
+        "estimate_not_open",
+        "This estimate is no longer waiting on the customer. Send the new items as a new estimate.",
+        409
+      );
+    }
+    const current = await tx.jobEstimate.findUniqueOrThrow({
+      where: { id: estimateId },
+      include: estimateInclude,
+    });
+    const nextSortOrder = Math.max(-1, ...current.items.map((i) => i.sortOrder)) + 1;
+    const note = input.message?.trim();
+    const estimate = await tx.jobEstimate.update({
+      where: { id: estimateId },
+      data: {
+        ...(note && { message: current.message ? `${current.message}\n\n${note}` : note }),
+        items: { create: itemRows.map((row) => ({ ...row, sortOrder: nextSortOrder + row.sortOrder })) },
+      },
+      include: estimateInclude,
+    });
+    return { estimate };
   });
 }
 
@@ -342,16 +402,11 @@ export async function respondToEstimate(input: {
       throw new EstimateError("job_closed", "This job is closed. Please contact the shop.", 409);
     }
 
-    const current = await tx.jobEstimate.findFirst({
+    const existing = await tx.jobEstimate.findFirst({
       where: { id: estimateId, shopId, jobId },
-      include: estimateInclude,
+      select: { status: true },
     });
-    if (!current) throw new EstimateError("estimate_not_found", "Estimate not found", 404);
-
-    const missing = current.items.filter((i) => !input.decisions[i.id]);
-    if (missing.length > 0) {
-      throw new EstimateError("decision_required", "Approve or decline every item.", 400);
-    }
+    if (!existing) throw new EstimateError("estimate_not_found", "Estimate not found", 404);
 
     // The claim: only the first answer gets past this line.
     const claimed = await tx.jobEstimate.updateMany({
@@ -366,11 +421,21 @@ export async function respondToEstimate(input: {
     if (claimed.count === 0) {
       throw new EstimateError(
         "already_responded",
-        current.status === "CANCELLED"
+        existing.status === "CANCELLED"
           ? "The shop withdrew this estimate."
           : "This estimate has already been answered.",
         409
       );
+    }
+
+    // Read after the claim, so lines staff added in the meantime are included.
+    // A missing decision rolls the claim back.
+    const current = await tx.jobEstimate.findUniqueOrThrow({
+      where: { id: estimateId },
+      include: estimateInclude,
+    });
+    if (current.items.some((i) => !input.decisions[i.id])) {
+      throw new EstimateError("decision_required", "Approve or decline every item.", 400);
     }
 
     for (const item of current.items) {
@@ -506,8 +571,14 @@ export type EstimateDelivery = {
  * Unlike stage updates, app users still get the text: the approval screen is
  * the web tracking page, and the mobile app's status screen can't show
  * estimates yet, so the push alone would leave them with nothing to tap.
+ *
+ * With `addedCount`, the wording says the estimate was updated.
  */
-export async function deliverEstimate(estimate: EstimateWithItems): Promise<EstimateDelivery> {
+export async function deliverEstimate(
+  estimate: EstimateWithItems,
+  /** Lines just added to an estimate the customer already has; 0 when it's new. */
+  addedCount = 0
+): Promise<EstimateDelivery> {
   const { job, shop } = await loadJobForDelivery(estimate.shopId, estimate.jobId);
   const result: EstimateDelivery = {
     sms: false,
@@ -527,6 +598,7 @@ export async function deliverEstimate(estimate: EstimateWithItems): Promise<Esti
   const bike = bikeLabel(job);
   const count = serialized.items.length;
   const itemsLabel = `${count} ${count === 1 ? "item" : "items"}`;
+  const addedLabel = `${addedCount} ${addedCount === 1 ? "item" : "items"}`;
   const features = await getAppFeatures(shop.id);
 
   const prefersPush = await customerHasPushTokens(shop.id, customer.id).catch(() => false);
@@ -534,7 +606,9 @@ export async function deliverEstimate(estimate: EstimateWithItems): Promise<Esti
     try {
       await sendPushToCustomer(shop.id, customer.id, {
         title: shop.name,
-        body: `Estimate ready for your ${bike}: ${itemsLabel}, ${money(serialized.total)}. Tap to review.`,
+        body: addedCount
+          ? `Estimate updated for your ${bike}: ${addedLabel} added, now ${money(serialized.total)}. Tap to review.`
+          : `Estimate ready for your ${bike}: ${itemsLabel}, ${money(serialized.total)}. Tap to review.`,
         data: { type: "job_update", jobId: job.id },
       });
       result.push = true;
@@ -543,7 +617,9 @@ export async function deliverEstimate(estimate: EstimateWithItems): Promise<Esti
     }
   }
 
-  const smsBody = `${shop.name}: we have an estimate for your ${bike} (${itemsLabel}, ${money(serialized.total)}). Review and approve here: ${result.reviewUrl}`;
+  const smsBody = addedCount
+    ? `${shop.name}: we added ${addedLabel} to the estimate for your ${bike} (now ${itemsLabel}, ${money(serialized.total)}). Review and approve here: ${result.reviewUrl}`
+    : `${shop.name}: we have an estimate for your ${bike} (${itemsLabel}, ${money(serialized.total)}). Review and approve here: ${result.reviewUrl}`;
   if (getEffectiveSmsConsent(customer) && customer.phone) {
     const sent = await sendPlainSms(customer.phone, smsBody);
     const recipient = normalizePhone(customer.phone);
@@ -569,6 +645,7 @@ export async function deliverEstimate(estimate: EstimateWithItems): Promise<Esti
       bikes: estimateBikes(job),
       total: serialized.total,
       reviewUrl: result.reviewUrl,
+      addedCount,
     });
     result.email = sent.ok;
     if (!sent.ok) console.warn("[estimate] email not sent:", sent.error);

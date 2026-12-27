@@ -3131,6 +3131,8 @@ export async function sendEstimateEmail(details: {
   bikes?: EstimateBikeRef[];
   total: number;
   reviewUrl: string;
+  /** Lines just added to an estimate the customer already has; 0 when it's new. */
+  addedCount?: number;
 }): Promise<{ ok: boolean; error?: string }> {
   const blocked = skipIfCustomerNotificationsBlocked("sendEstimateEmail");
   if (blocked) return blocked;
@@ -3151,9 +3153,14 @@ export async function sendEstimateEmail(details: {
     ? `<div class="email-summary-box" style="padding:16px;background-color:#f8fafc;border-radius:8px;border:1px solid #e2e8f0;margin:0 0 24px;font-size:16px;color:#334155">${escapeHtml(details.message.trim()).replace(/\r\n|\r|\n/g, "<br />")}</div>`
     : "";
 
+  const added = details.addedCount ?? 0;
+  const intro = added
+    ? `${escapeHtml(shopName)} added ${added} ${added === 1 ? "item" : "items"} to the estimate for your ${escapeHtml(details.bikeName)}. The full estimate is below.`
+    : `${escapeHtml(shopName)} has an estimate for your ${escapeHtml(details.bikeName)}.`;
+
   const innerHtml = `
 <p class="email-body-cell" style="margin:0 0 16px;font-size:16px;color:#475569">${greeting}</p>
-<p class="email-body-cell" style="margin:0 0 24px;font-size:16px;color:#475569">${escapeHtml(shopName)} has an estimate for your ${escapeHtml(details.bikeName)}. Approve or decline each item, and we'll get back to work. Nothing is added to your bill until you approve it.</p>
+<p class="email-body-cell" style="margin:0 0 24px;font-size:16px;color:#475569">${intro} Approve or decline each item, and we'll get back to work. Nothing is added to your bill until you approve it.</p>
 ${note}
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" class="email-table" style="margin-bottom:24px;border:1px solid #e2e8f0;border-radius:8px;overflow:hidden">
   <tbody>${buildEstimateItemRows(details.items, false, details.bikes)}</tbody>
@@ -3173,7 +3180,7 @@ ${buildCustomerEmailCtaButton(details.reviewUrl, "Review estimate")}
   const html = buildReadOnlyCustomerEmailHtml({
     innerHtml,
     headerLogoSrc: branding.headerLogoSrc,
-    heading: "Estimate ready to review",
+    heading: added ? "Estimate updated" : "Estimate ready to review",
   });
   const attachments = customerEmailBrandingAttachments(branding);
 
@@ -3181,7 +3188,7 @@ ${buildCustomerEmailCtaButton(details.reviewUrl, "Review estimate")}
     const { error } = await sendResendEmail(resend, {
       ...getCustomerEmailSendOptions(),
       to: details.to,
-      subject: `Estimate for your ${details.bikeName} - ${formatPrice(details.total)}`,
+      subject: `${added ? "Updated estimate" : "Estimate"} for your ${details.bikeName} - ${formatPrice(details.total)}`,
       html,
       ...(attachments && { attachments }),
     });
