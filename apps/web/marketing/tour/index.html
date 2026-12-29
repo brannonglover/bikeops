@@ -25,7 +25,10 @@
     <link rel="icon" href="/favicon-192x192.png" sizes="192x192" type="image/png" />
     <link rel="icon" href="/favicon-512x512.png" sizes="512x512" type="image/png" />
     <link rel="apple-touch-icon" href="/favicon-180x180.png" sizes="180x180" />
+    <link rel="preload" href="/fonts/sofia-sans-condensed.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/styles.css" />
+    <link rel="stylesheet" href="/home.css" />
+    <link rel="stylesheet" href="/tour.css" />
     <!-- Google tag (gtag.js) -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=AW-16578987654"></script>
     <script>
@@ -168,7 +171,7 @@
     <noscript><img height="1" width="1" style="display:none" src="https://www.facebook.com/tr?id=1504925341119503&ev=PageView&noscript=1" /></noscript>
     <header class="site-header">
       <a class="brand" href="/" aria-label="Bike Ops home">
-        <img src="/bike-ops-logo.png" alt="Bike Ops" />
+        <img src="/bike-ops-logo.webp" alt="Bike Ops" width="660" height="196" />
       </a>
       <nav aria-label="Primary navigation">
         <a href="/">Home</a>
@@ -180,54 +183,44 @@
       </nav>
     </header>
 
-    <main>
-      <section class="tour-hero">
-        <div class="tour-hero-copy">
-        <p class="eyebrow">Product tour</p>
-        <h1>See the shop workspace built around repair work.</h1>
-        <p>
-          Walk through the live job board, mechanic roster, customer updates, and payments—on
-          a computer or your phone—then compare Bike Ops to paper tickets and generic POS.
-        </p>
-        <div class="hero-actions">
-          <a class="button" href="https://app.bikeops.co/signup">Start free trial</a>
-          <a class="button button-secondary" href="#preview">See the product</a>
-        </div>
-        </div>
-
-        <figure class="tour-hero-art">
-          <img class="tour-hero-ring" src="/component-chainring.svg" alt="" width="180" height="180" aria-hidden="true" />
-          <img
-            class="tour-hero-photo"
-            src="/screenshots/tour/mechanic-stand.jpg"
-            width="1000"
-            height="1500"
-            decoding="async"
-            fetchpriority="high"
-            alt="A mechanic working at the tool wall of a bike shop, with a mountain bike in the repair stand"
-          />
-          <div class="tour-hero-job" aria-hidden="true">
-            <span class="tour-hero-job-stage"><span class="hd-dot hd-dot-amber"></span>Working On</span>
-            <b>Santa Cruz Hightower</b>
-            <small>Fork service, Cable replacement</small>
-            <span class="tour-hero-job-foot"><span>Mechanic: Sam</span><span class="hd-pill hd-pill-paid">Paid</span></span>
+    <main class="home tour">
+      <section class="tour-intro" id="tour">
+        <div class="wrap">
+          <div>
+            <h1>See the shop workspace built around repair work</h1>
+            <p>
+              Walk through the live job board, mechanic roster, customer updates, and payments, on
+              a computer or your phone. Then compare Bike Ops to paper tickets and generic POS.
+            </p>
+            <div class="hero-actions">
+              <a class="button" href="https://app.bikeops.co/signup">Start free trial</a>
+              <a class="button button-secondary" href="#preview">See the product</a>
+            </div>
           </div>
-        </figure>
+          <figure class="tour-art">
+            <div class="main-shot cut-right"><img class="photo" src="/photos/mechanic-stand.webp" width="900" height="1350" alt="Mechanic working at the tool wall of a bike shop, with a mountain bike in the repair stand" fetchpriority="high" /></div>
+            <div class="side-shot"><img class="photo" src="/photos/mechanic-hands.webp" width="700" height="467" alt=""  /></div>
+            <div class="tour-job" aria-hidden="true">
+              <span class="tour-job-row"><span class="hd-dot hd-dot-amber"></span>Working On</span>
+              <b>Santa Cruz Hightower</b>
+              <span>Fork service, Cable replacement</span>
+              <span class="tour-job-row">Mechanic: Sam<span class="hd-pill hd-pill-paid">Paid</span></span>
+            </div>
+          </figure>
+        </div>
       </section>
 
-      <section id="preview" class="section app-preview">
-        <div class="section-heading">
-          <p class="eyebrow">Product preview</p>
-          <h2>Built for the web, the counter, and the workshop.</h2>
-          <p class="preview-note">
-            Real screenshots from the Bike Ops shop workspace—start with the live job board,
-            then step through job details, services, customers, and the mechanic roster.
-          </p>
-        </div>
-
-        <div class="tour-slideshow" id="tour-slideshow" tabindex="0" aria-roledescription="carousel" aria-label="Bike Ops product screenshots">
-          <div class="tour-slideshow-stage">
-            <button class="tour-slideshow-nav tour-slideshow-prev" type="button" aria-label="Previous screenshot">‹</button>
+      <section id="preview" class="band" aria-labelledby="preview-heading">
+        <div class="wrap">
+          <div class="product-head">
+            <h2 id="preview-heading">Built for the web, the counter, and the workshop</h2>
+            <p>
+              Real screenshots from the Bike Ops shop workspace. Start with the live job board,
+              then step through job details, services, customers, and the mechanic roster.
+            </p>
+          </div>
+          <div class="tour-slideshow ice cut" id="tour-slideshow" tabindex="0" role="region" aria-roledescription="carousel" aria-label="Bike Ops product screenshots">
+            <div class="tour-slideshow-dots" role="group" aria-label="Choose screenshot"></div>
             <figure class="tour-slideshow-frame">
               <div class="tour-slideshow-track">
                 <img
@@ -241,46 +234,40 @@
                 />
               </div>
             </figure>
-            <button class="tour-slideshow-nav tour-slideshow-next" type="button" aria-label="Next screenshot">›</button>
-          </div>
-          <div class="tour-slideshow-meta">
-            <div>
-              <h3 class="tour-slideshow-title">Job Board</h3>
-              <p class="tour-slideshow-description">
-                A live repair board with shop-specific stages and job cards for every bike in the shop.
-              </p>
+            <div class="tour-slideshow-meta">
+              <div>
+                <h3 class="tour-slideshow-title">Job Board</h3>
+                <p class="tour-slideshow-description">
+                  A live repair board with shop-specific stages and job cards for every bike in the shop.
+                </p>
+              </div>
+              <div class="tour-slideshow-controls">
+                <span class="tour-slideshow-count">1 of 6</span>
+                <button class="tour-slideshow-nav tour-slideshow-prev" type="button" aria-label="Previous screenshot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
+                <button class="tour-slideshow-nav tour-slideshow-next" type="button" aria-label="Next screenshot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
+              </div>
             </div>
-            <span class="tour-slideshow-count">1 of 6</span>
           </div>
-          <div class="tour-slideshow-dots" aria-label="Choose screenshot"></div>
-          <aside class="tour-app-banner" aria-label="Mobile apps coming soon">
-            <p class="eyebrow">Coming soon</p>
-            <strong>Native iPhone and iPad apps are on the way.</strong>
-            <p>
-              Same repair board, jobs, and customer updates—built for the counter and the workshop floor.
-            </p>
-          </aside>
         </div>
       </section>
 
-      <section id="mobile" class="section tour-mobile" aria-labelledby="mobile-heading">
-        <div class="section-heading">
-          <p class="eyebrow">On your phone</p>
-          <h2 id="mobile-heading">The whole shop, in your pocket.</h2>
-          <p>
-            Open Bike Ops in your phone’s browser and it’s laid out for one hand—no app to install.
-            Check the board from the stand, update a job on the way to the counter, or price a repair
-            while you’re talking to the customer.
-          </p>
-        </div>
-
-        <div class="tour-phones">
+      <section id="mobile" class="band sand" aria-labelledby="mobile-heading">
+        <div class="wrap">
+          <div class="product-head">
+            <h2 id="mobile-heading">The whole shop, in your pocket</h2>
+            <p>
+              Open Bike Ops in your phone’s browser and it’s laid out for one hand, with no app to install.
+              Check the board from the stand, update a job on the way to the counter, or price a repair
+              while you’re talking to the customer.
+            </p>
+          </div>
+          <div class="tour-phones">
           <figure>
             <div class="hd-phone" aria-hidden="true">
               <div class="hp-screen">
                 <div class="hp-status"><span>9:41</span><i class="hp-island"></i><span class="hp-bars"><i></i><i></i><i></i></span></div>
                 <div class="hp-top">
-                  <img src="/bike-ops-logo.png" alt="" />
+                  <img src="/bike-ops-logo.webp" alt="" />
                   <strong>Jobs</strong>
                   <span class="hp-burger"><i></i><i></i><i></i></span>
                 </div>
@@ -326,7 +313,7 @@
               <div class="hp-screen">
                 <div class="hp-status"><span>9:41</span><i class="hp-island"></i><span class="hp-bars"><i></i><i></i><i></i></span></div>
                 <div class="hp-top">
-                  <img src="/bike-ops-logo.png" alt="" />
+                  <img src="/bike-ops-logo.webp" alt="" />
                   <strong>Services</strong>
                   <span class="hp-burger"><i></i><i></i><i></i></span>
                 </div>
@@ -361,7 +348,7 @@
               <div class="hp-screen">
                 <div class="hp-status"><span>9:41</span><i class="hp-island"></i><span class="hp-bars"><i></i><i></i><i></i></span></div>
                 <div class="hp-top">
-                  <img src="/bike-ops-logo.png" alt="" />
+                  <img src="/bike-ops-logo.webp" alt="" />
                   <strong>Customers</strong>
                   <span class="hp-burger"><i></i><i></i><i></i></span>
                 </div>
@@ -391,64 +378,49 @@
             </figcaption>
           </figure>
         </div>
-      </section>
-
-      <section id="features" class="section">
-        <div class="section-heading">
-          <p class="eyebrow">Built for the shop floor</p>
-          <h2>Everything a shop needs to take in repair work, quote it, and get paid.</h2>
-        </div>
-        <div class="feature-grid">
-          <article>
-            <h3>Booking board</h3>
-            <p>See pending approvals, booked work, active repairs, parts waits, ready bikes, and completed jobs.</p>
-          </article>
-          <article>
-            <h3>Mechanic roster</h3>
-            <p>Build a roster of bike mechanics with photos and contact details, then assign them to repair jobs from the board.</p>
-          </article>
-          <article>
-            <h3>Shop subdomains</h3>
-            <p>Every tenant has a branded workspace and booking form, isolated by shop data.</p>
-          </article>
-          <article>
-            <h3>Customer messaging</h3>
-            <p>Use status pages, chat, email templates, SMS updates, and reminders to reduce manual follow-up.</p>
-          </article>
-          <article>
-            <h3>Service catalog</h3>
-            <p>Import services and products, filter them by category, attach them to jobs, and keep pricing visible to staff.</p>
-          </article>
-          <article>
-            <h3>Estimates customers approve</h3>
-            <p>Send an estimate from the job. Customers approve or decline each item—or each bike—from their status link, and approved work lands on the bill.</p>
-          </article>
-          <article>
-            <h3>Parts inventory</h3>
-            <p>Parts come out of stock as they go on jobs and go back if a job is cancelled. Price from cost plus your markup, and get an email when a product hits its reorder level.</p>
-          </article>
-          <article>
-            <h3>Bike rentals</h3>
-            <p>Track your rental fleet, set rates by duration, sell add-ons, and run reservations through check-out and check-in.</p>
-          </article>
-          <article>
-            <h3>Invoices and payments</h3>
-            <p>Bill with your sales tax and per-job discounts, take Stripe payments or cash, send payment links, issue refunds, and see what’s unpaid.</p>
-          </article>
+          <aside class="card yellow cut-right tour-soon" aria-label="Mobile apps coming soon">
+            <div class="tour-soon-copy">
+              <span class="tag">Coming soon</span>
+              <h3>Native iPhone and iPad apps are on the way</h3>
+              <p>Same repair board, jobs, and customer updates, built for the counter and the workshop floor.</p>
+            </div>
+            <img class="" src="/photos/mtb-descent-cutout.webp" width="900" height="1370" alt="Mountain biker riding downhill" loading="lazy" decoding="async" />
+          </aside>
         </div>
       </section>
 
-      <section class="section comparison-section">
-        <div class="section-heading">
-          <p class="eyebrow">Compare options</p>
-          <h2>Why shops move repair work out of spreadsheets and paper tickets.</h2>
-          <p>
-            Paper boards and spreadsheets can work for a quiet shop. They get harder when
-            customers book online, staff need the same repair context, and payment status
-            has to stay visible before pickup.
-          </p>
+      <section id="features" class="band" aria-labelledby="features-heading">
+        <div class="wrap">
+          <div class="product-head">
+            <h2 id="features-heading">Take in repair work, quote it, and get paid</h2>
+            <p>Everything a shop needs, built for the shop floor.</p>
+          </div>
+          <div class="features tour-features">
+            <div class="photo-cell"><img class="photo" src="/photos/mtb-splash.webp" width="760" height="1352" alt="Mountain biker in an orange jacket splashing through a forest puddle" loading="lazy" decoding="async" /></div>
+            <article class="card ice cut"><h3>Booking board</h3><p>See pending approvals, booked work, active repairs, parts waits, ready bikes, and completed jobs.</p></article>
+            <article class="card sand"><h3>Mechanic roster</h3><p>Build a roster of bike mechanics with photos and contact details, then assign them to repair jobs from the board.</p></article>
+            <article class="card sand"><h3>Shop subdomains</h3><p>Every tenant has a branded workspace and booking form, isolated by shop data.</p></article>
+            <article class="card ice"><h3>Customer messaging</h3><p>Use status pages, chat, email templates, SMS updates, and reminders to reduce manual follow-up.</p></article>
+            <article class="card ice"><h3>Service catalog</h3><p>Import services and products, filter them by category, attach them to jobs, and keep pricing visible to staff.</p></article>
+            <article class="card sand"><h3>Estimates customers approve</h3><p>Send an estimate from the job. Customers approve or decline each item—or each bike—from their status link, and approved work lands on the bill.</p></article>
+            <article class="card royal"><h3>Parts inventory</h3><p>Parts come out of stock as they go on jobs and go back if a job is cancelled. Price from cost plus your markup, and get an email when a product hits its reorder level.</p></article>
+            <article class="card yellow"><h3>Bike rentals</h3><p>Track your rental fleet, set rates by duration, sell add-ons, and run reservations through check-out and check-in.</p></article>
+            <article class="card ice cut-right"><h3>Invoices and payments</h3><p>Bill with your sales tax and per-job discounts, take Stripe payments or cash, send payment links, issue refunds, and see what’s unpaid.</p></article>
+          </div>
         </div>
-        <div class="comparison-table" role="table" aria-label="Bike repair software comparison">
+      </section>
+
+      <section class="band tour-compare" id="compare" aria-labelledby="compare-heading">
+        <div class="wrap">
+          <div class="product-head">
+            <h2 id="compare-heading">Why shops move repair work out of spreadsheets and paper tickets</h2>
+            <p>
+              Paper boards and spreadsheets can work for a quiet shop. They get harder when
+              customers book online, staff need the same repair context, and payment status
+              has to stay visible before pickup.
+            </p>
+          </div>
+          <div class="comparison-table" role="table" aria-label="Bike repair software comparison">
           <div class="comparison-row comparison-head" role="row">
             <span role="columnheader">Workflow need</span>
             <span role="columnheader">Paper or spreadsheet</span>
@@ -504,20 +476,20 @@
             <span role="cell">Payment links, cash records, and unpaid jobs are visible in context</span>
           </div>
         </div>
+        </div>
       </section>
 
-      <section class="section buyer-section">
-        <div class="buyer-panel">
+      <section class="band ice" id="checklist" aria-labelledby="buyer-heading">
+        <div class="wrap buyer">
+          <div class="buyer-photo cut"><img class="photo" src="/photos/mechanic-wheel.webp" width="1200" height="800" alt="Mechanic tightening a crank bolt on a mountain bike" loading="lazy" decoding="async" /></div>
           <div>
-            <p class="eyebrow">Buyer checklist</p>
-            <h2>What to look for in bicycle repair shop software.</h2>
+            <h2 id="buyer-heading">What to look for in bicycle repair shop software</h2>
             <p>
               The best repair system should make the service desk calmer, not just digitize
               the old clipboard. Look for software that keeps intake, status, communication,
               and payment connected from the first booking request to pickup.
             </p>
-          </div>
-          <ul class="check-list">
+            <ul class="ticks">
             <li>Online booking that collects the bike, customer, service, and timing details your staff actually need.</li>
             <li>A repair board that shows what is booked, active, waiting on parts, ready, complete, and unpaid.</li>
             <li>A mechanic roster so the shop can assign work clearly instead of relying on sticky notes or memory.</li>
@@ -527,58 +499,36 @@
             <li>Parts inventory that updates as parts go on jobs, so you know when to reorder.</li>
             <li>Simple setup with pricing that works from a single bay to a full service department.</li>
           </ul>
+          </div>
         </div>
       </section>
 
-      <section class="section faq-section">
-        <div class="section-heading">
-          <p class="eyebrow">Questions</p>
-          <h2>Bike repair software FAQ.</h2>
-        </div>
-        <div class="faq-grid">
-          <article>
-            <h3>What is bike repair software?</h3>
-            <p>It is software for managing bicycle repair intake, repair orders, mechanic assignment, job stages, customer communication, invoices, payments, and follow-ups.</p>
-          </article>
-          <article>
-            <h3>Who is Bike Ops for?</h3>
-            <p>Bike Ops is built for bicycle repair shops and service departments that want a focused workflow instead of a generic point-of-sale system or spreadsheet.</p>
-          </article>
-          <article>
-            <h3>Can I assign mechanics to jobs?</h3>
-            <p>Yes. Keep a roster of bike mechanics on the Mechanics page, then assign a mechanic to each repair so the shop always knows who is on the bike.</p>
-          </article>
-          <article>
-            <h3>Can customers book repairs online?</h3>
-            <p>Yes. Shops can collect repair booking requests online, then approve and manage those requests from the shop workspace.</p>
-          </article>
-          <article>
-            <h3>Does it help with payments?</h3>
-            <p>Yes. Bike Ops supports Stripe-powered payments, cash recording, payment links, refunds, sales tax, discounts, and visible payment states on repair jobs.</p>
-          </article>
-          <article>
-            <h3>Can customers approve estimates online?</h3>
-            <p>Yes. Send an estimate from the job and the customer approves or declines each item from their status link. Approved items go onto the bill at the quoted price.</p>
-          </article>
-          <article>
-            <h3>Does it track parts inventory?</h3>
-            <p>Yes. Parts added to a job come out of stock, products can be priced from cost plus a markup, and staff get an alert when stock runs low.</p>
-          </article>
-          <article>
-            <h3>Does it handle sales tax?</h3>
-            <p>Yes. Set your rate and whether parts, labor, or both are taxed. Add dollar or percent discounts, mark a job tax-exempt, and every invoice and receipt shows the tax.</p>
-          </article>
-          <article>
-            <h3>Can it manage bike rentals?</h3>
-            <p>Yes. The Rentals area covers your fleet, duration-based rates, add-ons, and reservations. Shops that don’t rent bikes can turn it off.</p>
-          </article>
+      <section class="band" id="faq" aria-labelledby="faq-heading">
+        <div class="wrap">
+          <h2 id="faq-heading">Bike repair software FAQ</h2>
+          <div class="faq">
+            <article><h3>What is bike repair software?</h3><p>It is software for managing bicycle repair intake, repair orders, mechanic assignment, job stages, customer communication, invoices, payments, and follow-ups.</p></article>
+            <article><h3>Who is Bike Ops for?</h3><p>Bike Ops is built for bicycle repair shops and service departments that want a focused workflow instead of a generic point-of-sale system or spreadsheet.</p></article>
+            <article><h3>Can I assign mechanics to jobs?</h3><p>Yes. Keep a roster of bike mechanics on the Mechanics page, then assign a mechanic to each repair so the shop always knows who is on the bike.</p></article>
+            <article><h3>Can customers book repairs online?</h3><p>Yes. Shops can collect repair booking requests online, then approve and manage those requests from the shop workspace.</p></article>
+            <article><h3>Does it help with payments?</h3><p>Yes. Bike Ops supports Stripe-powered payments, cash recording, payment links, refunds, sales tax, discounts, and visible payment states on repair jobs.</p></article>
+            <article><h3>Can customers approve estimates online?</h3><p>Yes. Send an estimate from the job and the customer approves or declines each item from their status link. Approved items go onto the bill at the quoted price.</p></article>
+            <article><h3>Does it track parts inventory?</h3><p>Yes. Parts added to a job come out of stock, products can be priced from cost plus a markup, and staff get an alert when stock runs low.</p></article>
+            <article><h3>Does it handle sales tax?</h3><p>Yes. Set your rate and whether parts, labor, or both are taxed. Add dollar or percent discounts, mark a job tax-exempt, and every invoice and receipt shows the tax.</p></article>
+            <article><h3>Can it manage bike rentals?</h3><p>Yes. The Rentals area covers your fleet, duration-based rates, add-ons, and reservations. Shops that don’t rent bikes can turn it off.</p></article>
+          </div>
         </div>
       </section>
 
-      <section class="cta">
-        <h2>Start with a fresh shop workspace.</h2>
-        <p>14-day free trial, then $39.99/mo. Create your shop and start organizing repair work online.</p>
-        <a class="button" href="https://app.bikeops.co/signup">Create your shop</a>
+      <section class="finish" id="finish" aria-labelledby="finish-heading">
+        <div class="wrap">
+          <div class="finish-copy">
+            <h2 id="finish-heading">Start with a fresh shop workspace</h2>
+            <p>14-day free trial, then $39.99/mo. Create your shop and start organizing repair work online.</p>
+            <a class="button" href="https://app.bikeops.co/signup">Create your shop</a>
+          </div>
+          <img class="" src="/photos/road-corner-cutout.webp" width="868" height="1189" alt="Road cyclist riding toward the camera" loading="lazy" decoding="async" />
+        </div>
       </section>
     </main>
 
@@ -703,7 +653,7 @@
             var dot = document.createElement("button");
             dot.type = "button";
             dot.className = "tour-slideshow-dot";
-            dot.setAttribute("aria-label", "Show " + slide.title + " screenshot");
+            dot.textContent = slide.title;
             dot.addEventListener("click", function () {
               goToSlide(index);
             });

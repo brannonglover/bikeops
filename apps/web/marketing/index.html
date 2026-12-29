@@ -25,7 +25,9 @@
     <link rel="icon" href="/favicon-192x192.png" sizes="192x192" type="image/png" />
     <link rel="icon" href="/favicon-512x512.png" sizes="512x512" type="image/png" />
     <link rel="apple-touch-icon" href="/favicon-180x180.png" sizes="180x180" />
+    <link rel="preload" href="/fonts/sofia-sans-condensed.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/styles.css" />
+    <link rel="stylesheet" href="/home.css" />
     <!-- Google tag (gtag.js) -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=AW-16578987654"></script>
     <script>
@@ -88,7 +90,7 @@
     <noscript><img height="1" width="1" style="display:none" src="https://www.facebook.com/tr?id=1504925341119503&ev=PageView&noscript=1" /></noscript>
     <header class="site-header">
       <a class="brand" href="/" aria-label="Bike Ops home">
-        <img src="/bike-ops-logo.png" alt="Bike Ops" />
+        <img src="/bike-ops-logo.webp" alt="Bike Ops" width="660" height="196" />
       </a>
       <nav aria-label="Primary navigation">
         <a href="/" aria-current="page">Home</a>
@@ -100,35 +102,87 @@
       </nav>
     </header>
 
-    <main>
-      <section class="hero hero-split">
-        <div class="hero-split-inner">
-          <div class="hero-split-copy">
-            <p class="eyebrow">Bike repair software for bicycle shops</p>
-            <h1><span>Stop playing phone tag.</span> <span>Start fixing bikes.</span></h1>
-            <p class="hero-copy">
-              Customers book online, approve estimates from their phone, and pay before pickup—while
-              your whole team sees every bike on one live board—at the counter, on the stand, or from
-              your phone.
+    <main class="home">
+      <section class="ride-hero" id="hero">
+        <svg class="ride-tracks" viewBox="0 0 1440 760" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d="M560-40C380 240 520 520 900 560s520 180 460 300M640-40C480 220 600 450 930 490s590 170 530 370"/></svg>
+        <div class="wrap ride-hero-grid">
+          <div class="ride-hero-copy">
+            <h1><span>Stop playing</span> <span>phone tag.</span> <span>Start fixing</span> <span>bikes.</span></h1>
+            <p>
+              Bike repair software for bicycle shops. Customers book online, approve estimates from
+              their phone, and pay before pickup, while your whole team sees every bike on one live
+              board.
             </p>
             <div class="hero-actions">
               <a class="button" href="https://app.bikeops.co/signup">Start free trial</a>
               <a class="button button-secondary" href="/tour">See the product</a>
             </div>
-            <ul class="hero-facts">
-              <li>14-day free trial</li>
-              <li>$39.99/mo</li>
-              <li>Every feature included</li>
-              <li>Works on any phone</li>
-            </ul>
           </div>
+          <img class="ride-hero-riders" src="/photos/road-riders-cutout.webp" width="1131" height="1123" alt="Two road cyclists riding side by side" fetchpriority="high" />
+          <div class="ride-hero-side">
+            <figure>
+              <div class="cut"><img class="photo" src="/photos/mtb-descent.webp" width="800" height="1200" alt="Mountain biker descending a steep dirt slope"  /></div>
+              <figcaption>For shops that keep road, trail, and e-bikes rolling</figcaption>
+            </figure>
+            <div class="price royal cut-right"><b>$39.99</b><span>a month, with every feature included</span></div>
+          </div>
+        </div>
+      </section>
 
+      <section class="band" aria-labelledby="workflow-heading">
+        <div class="wrap">
+          <div class="lead-row">
+            <img class="photo" src="/photos/mtb-ridge-riders.webp" width="900" height="600" alt="" loading="lazy" decoding="async" />
+            <h2 id="workflow-heading">From booked in to out the door</h2>
+          </div>
+          <ul class="facts">
+            <li>14-day free trial</li>
+            <li>$39.99/mo</li>
+            <li>Every feature included</li>
+            <li>Works on any phone</li>
+          </ul>
+          <div class="steps">
+            <article class="card sand cut step-book">
+              <h3>Customers book online</h3>
+              <p>Collect contact info, bike details, services, preferred drop-off, and pickup notes.</p>
+              <div class="booking" role="img" aria-label="Example booking: Trek Domane SL 5, full tune-up, drop-off 12 December">
+                <span><small>Bike</small><b>Trek Domane SL 5</b></span>
+                <span><small>Service</small><b>Full tune-up</b></span>
+                <span><small>Drop-off</small><b>12 Dec</b></span>
+              </div>
+            </article>
+            <div class="steps-stack">
+              <article class="card ice">
+                <h3>Assign and schedule work</h3>
+                <p>Turn requests into jobs, assign a mechanic, manage capacity, and keep the repair queue organized.</p>
+              </article>
+              <article class="card royal">
+                <h3>Quote and bill</h3>
+                <p>Send estimates customers approve item by item, then bill with sales tax, discounts, and parts pulled from stock.</p>
+              </article>
+            </div>
+            <article class="card yellow cut-right step-update">
+              <h3>Customers stay updated</h3>
+              <p>Send email, SMS, payment links, status pages, reminders, and review requests.</p>
+              <img class="" src="/photos/yellow-helmet-cutout.webp" width="760" height="786" alt="Smiling cyclist in a yellow helmet" loading="lazy" decoding="async" />
+              <div class="bubble">“Good news! Your Trek Domane SL 5 is ready for pickup.”</div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="band live" id="live-board" aria-labelledby="live-heading">
+        <div class="wrap">
+          <div class="live-head">
+            <h2 id="live-heading">Follow one repair across the board</h2>
+            <p>Your team sees the same job move at the counter, on the stand, or from a phone. Here’s Maria’s Trek, from worn chain to paid.</p>
+          </div>
           <div class="hd" id="hero-demo" data-step="0" role="img"
             aria-label="Animated example of the Bike Ops job board. A mechanic sends an estimate and the job moves to Waiting on Customer. The customer approves it from a link, the job goes back to Working On, then to Bike Ready, the customer is texted that the bike is ready, and the card shows Paid once they pay online. A phone beside it shows the same board in the Bike Ops mobile layout, updating in step.">
             <div class="hd-stage">
             <div class="hd-window" aria-hidden="true">
               <div class="hd-sidebar">
-                <img class="hd-logo" src="/bike-ops-logo.png" alt="" />
+                <img class="hd-logo" src="/bike-ops-logo.webp" alt="" />
                 <span class="hd-nav hd-nav-active">Job Board</span>
                 <span class="hd-nav">Waitlist</span>
                 <span class="hd-nav">Archive</span>
@@ -200,7 +254,7 @@
               <div class="hp-screen">
                 <div class="hp-status"><span>9:41</span><i class="hp-island"></i><span class="hp-bars"><i></i><i></i><i></i></span></div>
                 <div class="hp-top">
-                  <img src="/bike-ops-logo.png" alt="" />
+                  <img src="/bike-ops-logo.webp" alt="" />
                   <strong>Jobs</strong>
                   <span class="hp-burger"><i></i><i></i><i></i></span>
                 </div>
@@ -275,130 +329,65 @@
         </div>
       </section>
 
-      <section class="section product-strip" aria-label="Product workflow summary">
-        <div>
-          <span class="stat">01</span>
-          <strong>Customers book online</strong>
-          <p>Collect contact info, bike details, services, preferred drop-off, and pickup notes.</p>
-        </div>
-        <div>
-          <span class="stat">02</span>
-          <strong>Assign and schedule work</strong>
-          <p>Turn requests into jobs, assign a mechanic, manage capacity, and keep the repair queue organized.</p>
-        </div>
-        <div>
-          <span class="stat">03</span>
-          <strong>Quote and bill</strong>
-          <p>Send estimates customers approve item by item, then bill with sales tax, discounts, and parts pulled from stock.</p>
-        </div>
-        <div>
-          <span class="stat">04</span>
-          <strong>Customers stay updated</strong>
-          <p>Send email, SMS, payment links, status pages, reminders, and review requests.</p>
-        </div>
-      </section>
-
-      <section class="section spotlight-section" aria-labelledby="spotlight-heading">
-        <div class="section-heading">
-          <p class="eyebrow">See it in action</p>
-          <h2 id="spotlight-heading">The whole service department, on one screen.</h2>
-          <p>
-            Bike Ops replaces the whiteboard, the ticket spike, and the phone tag with one workspace
-            your whole team shares.
-          </p>
-        </div>
-
-        <div class="spotlight">
-          <div class="spotlight-copy">
-            <p class="eyebrow">Job board</p>
-            <h3>Know what’s on every stand.</h3>
-            <p>
-              Every bike moves through clear stages—pending approval, booked in, received, working on,
-              waiting on parts, ready, and completed. Drag a card to move it, assign a mechanic, and
-              filter to what’s unpaid.
-            </p>
-            <ul class="check-list">
+      <section class="band" aria-labelledby="spotlight-heading">
+        <div class="wrap">
+          <div class="product-head">
+            <h2 id="spotlight-heading">The whole service department, on one screen</h2>
+            <p>Bike Ops replaces the whiteboard, the ticket spike, and the phone tag with one workspace your whole team shares.</p>
+          </div>
+          <div class="product-grid">
+            <article class="card ice cut product product-wide">
+              <div class="product-copy">
+                <h3>Know what’s on every stand</h3>
+                <p>
+                  Every bike moves through clear stages: pending approval, booked in, received, working on,
+                  waiting on parts, ready, and completed. Drag a card to move it, assign a mechanic, and
+                  filter to what’s unpaid.
+                </p>
+                <ul class="ticks">
               <li>Updates appear for the whole team without refreshing</li>
               <li>Multi-bike jobs, with the bike you’re working on marked</li>
               <li>Unpaid jobs stay visible so bikes don’t leave unpaid</li>
             </ul>
-          </div>
-          <figure class="spotlight-media">
-            <img src="/screenshots/seo-hero/job-board.png" alt="Bike Ops job board with repair jobs in stage columns" width="2221" height="1392" loading="lazy" decoding="async" />
-          </figure>
-        </div>
-
-        <div class="spotlight spotlight-reverse">
-          <div class="spotlight-copy">
-            <p class="eyebrow">Invoices and payments</p>
-            <h3>Bill it right. Get paid before pickup.</h3>
-            <p>
-              Each job’s invoice builds itself from the services and parts on it, with your sales tax
-              and any discount. When the bike is ready, the customer gets a link to the itemized bill
-              and can pay before they walk in.
-            </p>
-            <ul class="check-list">
+              </div>
+              <div class="shot"><img src="/screenshots/seo-hero/job-board.png" alt="Bike Ops job board with repair jobs in stage columns" width="2221" height="1392" loading="lazy" decoding="async" /></div>
+            </article>
+            <article class="card yellow product">
+              <h3>Bill it right. Get paid before pickup.</h3>
+              <p>
+                Each job’s invoice builds itself from the services and parts on it, with your sales tax
+                and any discount. When the bike is ready, the customer gets a link to the itemized bill
+                and can pay before they walk in.
+              </p>
+              <ul class="ticks">
               <li>Card, Apple Pay, Google Pay, payment links, and cash</li>
               <li>Full or partial payments and refunds</li>
               <li>Receipts that list what each service includes</li>
             </ul>
-          </div>
-          <figure class="spotlight-media">
-            <img src="/screenshots/seo-hero/job-detail.png" alt="Bike Ops job detail with services, bikes, and invoice" width="2221" height="1392" loading="lazy" decoding="async" />
-          </figure>
-        </div>
-
-        <div class="spotlight">
-          <div class="spotlight-copy">
-            <p class="eyebrow">Customers and bikes</p>
-            <h3>Every customer, every bike, every repair.</h3>
-            <p>
-              Keep contact details, consent, and each customer’s bikes—make, model, year, and photos—
-              with their full repair history. Bring your existing list over from CSV or Excel and
-              merge duplicates as you go.
-            </p>
-            <ul class="check-list">
+              <div class="shot"><img src="/screenshots/seo-hero/job-detail.png" alt="Bike Ops job detail with services, bikes, and invoice" width="2221" height="1392" loading="lazy" decoding="async" /></div>
+            </article>
+            <article class="card sand cut-right product">
+              <h3>Every customer, every bike, every repair</h3>
+              <p>
+                Keep contact details, consent, and each customer’s bikes (make, model, year, and photos)
+                with their full repair history. Bring your existing list over from CSV or Excel and
+                merge duplicates as you go.
+              </p>
+              <ul class="ticks">
               <li>Chat, SMS, and email that stay with the job</li>
               <li>A status page customers check instead of calling</li>
               <li>Review requests sent after pickup</li>
             </ul>
+              <div class="shot"><img src="/screenshots/seo-hero/customers.png" alt="Bike Ops customer list with bikes and contact details" width="2221" height="1392" loading="lazy" decoding="async" /></div>
+            </article>
           </div>
-          <figure class="spotlight-media">
-            <img src="/screenshots/seo-hero/customers.png" alt="Bike Ops customer list with bikes and contact details" width="2221" height="1392" loading="lazy" decoding="async" />
-          </figure>
         </div>
       </section>
 
-      <section class="section estimate-section" aria-labelledby="estimate-heading">
-        <div class="estimate-layout">
-          <div class="estimate-copy">
-            <p class="eyebrow">Estimates and approvals</p>
-            <h2 id="estimate-heading">Get the yes without the phone call.</h2>
-            <p>
-              Found more work on the stand? Send an estimate in a minute. The customer approves
-              what they want from their phone, and the job picks up where it left off.
-            </p>
-            <ol class="flow-steps">
-              <li>
-                <strong>Build it from the job</strong>
-                <span>Add catalog services, parts, or custom work, with a note like “Found a worn chain.” On multi-bike jobs, items group under each bike.</span>
-              </li>
-              <li>
-                <strong>Send it by text and email</strong>
-                <span>The job moves to Waiting on Customer, so the whole shop can see what’s on hold.</span>
-              </li>
-              <li>
-                <strong>The customer decides, item by item</strong>
-                <span>Approve some, decline others, or approve a whole bike at once, and leave a note. Nothing goes on the bill unless they approve it.</span>
-              </li>
-              <li>
-                <strong>Back to work, automatically</strong>
-                <span>Approved items join the bill at the quoted price, parts come out of stock, the job returns to its stage, and you get an email.</span>
-              </li>
-            </ol>
-            <p class="estimate-footnote">Customer said yes over the phone? Record their answer yourself and it’s handled the same way.</p>
-          </div>
-
+      <section class="band ice" id="estimates" aria-labelledby="estimate-heading">
+        <div class="wrap quote">
+          <div class="quote-art">
+            <div class="quote-photo cut"><img class="photo" src="/photos/mechanic-wrench.webp" width="1200" height="675" alt="Mechanic holding a wrench over a road bike in the stand" loading="lazy" decoding="async" /></div>
           <figure class="est-figure" aria-label="Example of the estimate a customer sees on their repair status page">
             <div class="est-card">
               <div class="est-head">
@@ -424,27 +413,53 @@
             </div>
             <figcaption>What the customer sees on their repair status page</figcaption>
           </figure>
+          </div>
+          <div class="quote-copy">
+            <h2 id="estimate-heading">Get the yes without the phone call</h2>
+            <p>
+              Found more work on the stand? Send an estimate in a minute. The customer approves
+              what they want from their phone, and the job picks up where it left off.
+            </p>
+            <ol class="flow-steps">
+              <li>
+                <strong>Build it from the job</strong>
+                <span>Add catalog services, parts, or custom work, with a note like “Found a worn chain.” On multi-bike jobs, items group under each bike.</span>
+              </li>
+              <li>
+                <strong>Send it by text and email</strong>
+                <span>The job moves to Waiting on Customer, so the whole shop can see what’s on hold.</span>
+              </li>
+              <li>
+                <strong>The customer decides, item by item</strong>
+                <span>Approve some, decline others, or approve a whole bike at once, and leave a note. Nothing goes on the bill unless they approve it.</span>
+              </li>
+              <li>
+                <strong>Back to work, automatically</strong>
+                <span>Approved items join the bill at the quoted price, parts come out of stock, the job returns to its stage, and you get an email.</span>
+              </li>
+            </ol>
+            <p class="estimate-footnote">Customer said yes over the phone? Record their answer yourself and it’s handled the same way.</p>
+          </div>
         </div>
       </section>
 
-      <section class="section duo-section" aria-labelledby="stock-tax-heading">
-        <div class="section-heading">
-          <p class="eyebrow">Inventory and sales tax</p>
-          <h2 id="stock-tax-heading">Your parts stock and sales tax, kept straight for you.</h2>
-          <p>
-            The two jobs nobody wants at closing time: counting what’s left on the shelf and
-            fixing tax on the bills. Bike Ops does both as you work.
-          </p>
-        </div>
-        <div class="duo">
-          <article class="duo-panel">
-            <p class="eyebrow">Parts inventory</p>
-            <h3>Stock that keeps up with the workshop.</h3>
+      <section class="band" aria-labelledby="stock-tax-heading">
+        <div class="wrap">
+          <div class="product-head">
+            <h2 id="stock-tax-heading">Parts stock and sales tax, kept straight</h2>
             <p>
-              Every tube, tire, and brake pad that goes on a job comes off the shelf count
-              automatically. No end-of-day tally, no surprise empty bins.
+              The two jobs nobody wants at closing time: counting what’s left on the shelf and
+              fixing tax on the bills. Bike Ops does both as you work.
             </p>
-            <ul class="check-list">
+          </div>
+          <div class="stock">
+            <article class="card sand cut">
+              <h3>Stock that keeps up with the workshop</h3>
+              <p>
+                Every tube, tire, and brake pad that goes on a job comes off the shelf count
+                automatically. No end-of-day tally, no surprise empty bins.
+              </p>
+              <ul class="ticks">
               <li>Stock goes back if a part comes off the job or the job is cancelled</li>
               <li>Set a reorder level per product and get an email when stock reaches it</li>
               <li>Low stock and Out of stock badges on your product list</li>
@@ -452,134 +467,91 @@
               <li>Change your markup and every product that follows it re-prices</li>
               <li>Import products from a spreadsheet with the price column as cost</li>
             </ul>
-          </article>
-          <article class="duo-panel">
-            <p class="eyebrow">Sales tax and discounts</p>
-            <h3>The right tax on every bill.</h3>
-            <p>
-              Set your rate once and choose whether parts, labor, or both are taxed. Bike Ops
-              works it out on every invoice, receipt, and payment link.
-            </p>
-            <ul class="check-list">
+            </article>
+            <div class="stock-photo"><img class="photo" src="/photos/mechanic-stand.webp" width="900" height="1350" alt="Mechanic working on a green mountain bike in a workshop" loading="lazy" decoding="async" /></div>
+            <article class="card royal cut-right">
+              <h3>The right tax on every bill</h3>
+              <p>
+                Set your rate once and choose whether parts, labor, or both are taxed. Bike Ops
+                works it out on every invoice, receipt, and payment link.
+              </p>
+              <ul class="ticks">
               <li>Each job keeps its own tax settings, so a rate change never rewrites a bill someone has already paid against</li>
               <li>Dollar or percent discounts with a reason, taken off before tax</li>
               <li>Mark a job tax-exempt in one click</li>
               <li>Customers see the subtotal, discount, and tax on their bill and receipt</li>
             </ul>
-          </article>
+            </article>
+          </div>
         </div>
       </section>
 
-      <section class="mid-cta" aria-label="Start a free trial">
-        <div>
-          <p class="eyebrow">14-day free trial</p>
-          <h2>Set up your shop in an afternoon.</h2>
+      <section class="wrap start yellow cut-right" id="start" aria-labelledby="start-heading">
+        <svg viewBox="0 0 1240 460" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d="M-20 90C180 20 420 60 470 250s-40 220-120 260M-20 130C160 60 380 90 430 260s-50 200-110 240M-20 170C140 110 330 130 385 270s-60 180-100 220"/></svg>
+        <img class="" src="/photos/mtb-corner-cutout.webp" width="900" height="1131" alt="Mountain biker leaning into a corner" loading="lazy" decoding="async" />
+        <div class="start-copy">
+          <h2 id="start-heading">Set up your shop in an afternoon</h2>
+          <p>Try everything free for 14 days.</p>
+          <a class="button" href="https://app.bikeops.co/signup">Start free trial</a>
         </div>
-        <a class="button" href="https://app.bikeops.co/signup">Start free trial</a>
       </section>
 
-      <section class="section" aria-labelledby="features-heading">
-        <div class="section-heading">
-          <p class="eyebrow">Everything included</p>
-          <h2 id="features-heading">One price. Every feature.</h2>
-          <p>No add-ons to unlock. Turn on what your shop uses and switch off what it doesn’t.</p>
+      <section class="band" aria-labelledby="features-heading">
+        <div class="wrap">
+          <div class="product-head">
+            <h2 id="features-heading">One price. Every feature.</h2>
+            <p>No add-ons to unlock. Turn on what your shop uses and switch off what it doesn’t.</p>
+          </div>
+          <div class="features">
+            <div class="photo-cell"><img class="photo" src="/photos/mtb-summit-jump.webp" width="900" height="1350" alt="Mountain biker in the air with snowy peaks behind" loading="lazy" decoding="async" /></div>
+          <article class="card ice cut"><h3>Online booking and waitlist</h3><p>A booking page on your own subdomain, or a widget on your website. Set a cap on active bikes and overflow goes to a waitlist.</p></article>
+          <article class="card sand"><h3>Customer messaging</h3><p>Chat, SMS, and email in one thread per customer, with automatic updates as the bike moves through the shop.</p></article>
+          <article class="card sand"><h3>Sales tax and discounts</h3><p>Tax parts, labor, or both at your rate. Add discounts or mark a job tax-exempt, and every bill adds up.</p></article>
+          <article class="card ice"><h3>Parts inventory</h3><p>Stock comes down as parts go on jobs. Price from cost plus your markup and get an alert when it’s time to reorder.</p></article>
+          <article class="card ice"><h3>Bike rentals</h3><p>Manage a rental fleet, rates by duration, add-ons, and reservations through check-out and check-in.</p></article>
+          <article class="card sand cut-right"><h3>Reviews and stats</h3><p>Ask happy customers for a Google or Yelp review, and track bikes, revenue, turnaround, and retention.</p></article>
+          </div>
+          <p class="section-link"><a href="/tour">Take the product tour</a></p>
         </div>
-        <div class="feature-grid">
-          <article>
-            <h3>Online booking and waitlist</h3>
-            <p>A booking page on your own subdomain, or a widget on your website. Set a cap on active bikes and overflow goes to a waitlist.</p>
-          </article>
-          <article>
-            <h3>Customer messaging</h3>
-            <p>Chat, SMS, and email in one thread per customer, with automatic updates as the bike moves through the shop.</p>
-          </article>
-          <article>
-            <h3>Sales tax and discounts</h3>
-            <p>Tax parts, labor, or both at your rate. Add discounts or mark a job tax-exempt, and every bill adds up.</p>
-          </article>
-          <article>
-            <h3>Parts inventory</h3>
-            <p>Stock comes down as parts go on jobs. Price from cost plus your markup and get an alert when it’s time to reorder.</p>
-          </article>
-          <article>
-            <h3>Bike rentals</h3>
-            <p>Manage a rental fleet, rates by duration, add-ons, and reservations through check-out and check-in.</p>
-          </article>
-          <article>
-            <h3>Reviews and stats</h3>
-            <p>Ask happy customers for a Google or Yelp review, and track bikes, revenue, turnaround, and retention.</p>
-          </article>
-        </div>
-        <p class="section-link"><a href="/tour">Take the product tour →</a></p>
       </section>
 
-      <section class="section workflow-section" aria-labelledby="why-heading">
-        <div class="section-heading">
-          <p class="eyebrow">Why shops switch</p>
-          <h2 id="why-heading">Less time on the phone. More bikes out the door.</h2>
-        </div>
-        <div class="workflow-list">
-          <article>
-            <span class="stat">01</span>
-            <div>
-              <h3>Fewer “is my bike ready?” calls</h3>
-              <p>Customers get updates as the job moves and can check a status page, including their place in the queue, any time.</p>
+      <section class="band ice" aria-labelledby="why-heading">
+        <div class="wrap why">
+          <div class="why-photo cut"><img class="photo" src="/photos/mtb-alpine-jump.webp" width="900" height="1350" alt="Mountain biker jumping above an alpine valley" loading="lazy" decoding="async" /></div>
+          <div>
+            <h2 id="why-heading">Less time on the phone. More bikes out the door.</h2>
+            <div class="why-rows">
+            <article><h3>Fewer “is my bike ready?” calls</h3><p>Customers get updates as the job moves and can check a status page, including their place in the queue, any time.</p></article>
+            <article><h3>No more chasing approvals</h3><p>Estimates go out by text and email, and customers approve them themselves. The job picks up where it left off.</p></article>
+            <article><h3>Nothing slips through the cracks</h3><p>Every booking, message, part, and payment is tied to the job, so anyone at the counter can answer a customer.</p></article>
             </div>
-          </article>
-          <article>
-            <span class="stat">02</span>
-            <div>
-              <h3>No more chasing approvals</h3>
-              <p>Estimates go out by text and email, and customers approve them themselves. The job picks up where it left off.</p>
-            </div>
-          </article>
-          <article>
-            <span class="stat">03</span>
-            <div>
-              <h3>Nothing slips through the cracks</h3>
-              <p>Every booking, message, part, and payment is tied to the job, so anyone at the counter can answer a customer.</p>
-            </div>
-          </article>
+          </div>
         </div>
       </section>
 
-      <section class="section faq-section" aria-labelledby="faq-heading">
-        <div class="section-heading">
-          <p class="eyebrow">Questions</p>
-          <h2 id="faq-heading">Common questions.</h2>
-        </div>
-        <div class="faq-grid">
-          <article>
-            <h3>How much does it cost?</h3>
-            <p>$39.99 a month after a 14-day free trial, with every feature included.</p>
-          </article>
-          <article>
-            <h3>Can I bring my existing customers?</h3>
-            <p>Yes. Import customers, services, and products from CSV or Excel, and match the columns on the way in.</p>
-          </article>
-          <article>
-            <h3>Does it track parts inventory?</h3>
-            <p>Yes. Parts come out of stock as they go on jobs, you can price from cost plus a markup, and you get an email when a product runs low.</p>
-          </article>
-          <article>
-            <h3>Does it handle sales tax?</h3>
-            <p>Yes. Set your rate and whether parts and labor are taxed. Add discounts or mark a job tax-exempt, and every bill shows the tax.</p>
-          </article>
-          <article>
-            <h3>Do customers need an account?</h3>
-            <p>No. Customers open chat, status, and payment pages from links your shop sends—no app or password.</p>
-          </article>
-          <article>
-            <h3>Does it work on a phone or tablet?</h3>
-            <p>Yes. Open Bike Ops in your phone’s browser and you get a layout built for it: the job board as a list you can scroll, compact job cards, and tabs along the bottom. Native iPhone and iPad apps for staff are coming soon.</p>
-          </article>
+      <section class="band" aria-labelledby="faq-heading">
+        <div class="wrap">
+          <h2 id="faq-heading">Common questions</h2>
+          <div class="faq">
+          <article><h3>How much does it cost?</h3><p>$39.99 a month after a 14-day free trial, with every feature included.</p></article>
+          <article><h3>Can I bring my existing customers?</h3><p>Yes. Import customers, services, and products from CSV or Excel, and match the columns on the way in.</p></article>
+          <article><h3>Does it track parts inventory?</h3><p>Yes. Parts come out of stock as they go on jobs, you can price from cost plus a markup, and you get an email when a product runs low.</p></article>
+          <article><h3>Does it handle sales tax?</h3><p>Yes. Set your rate and whether parts and labor are taxed. Add discounts or mark a job tax-exempt, and every bill shows the tax.</p></article>
+          <article><h3>Do customers need an account?</h3><p>No. Customers open chat, status, and payment pages from links your shop sends—no app or password.</p></article>
+          <article><h3>Does it work on a phone or tablet?</h3><p>Yes. Open Bike Ops in your phone’s browser and you get a layout built for it: the job board as a list you can scroll, compact job cards, and tabs along the bottom. Native iPhone and iPad apps for staff are coming soon.</p></article>
+          </div>
         </div>
       </section>
 
-      <section class="cta">
-        <h2>Start with a fresh shop workspace.</h2>
-        <p>14-day free trial, then $39.99/mo. Create your shop and start organizing repair work online.</p>
-        <a class="button" href="https://app.bikeops.co/signup">Create your shop</a>
+      <section class="finish" id="finish" aria-labelledby="finish-heading">
+        <div class="wrap">
+          <div class="finish-copy">
+            <h2 id="finish-heading">Start with a fresh shop workspace</h2>
+            <p>14-day free trial, then $39.99/mo. Create your shop and start organizing repair work online.</p>
+            <a class="button" href="https://app.bikeops.co/signup">Create your shop</a>
+          </div>
+          <img class="" src="/photos/road-sprint-cutout.webp" width="1013" height="998" alt="Road cyclist riding at speed" loading="lazy" decoding="async" />
+        </div>
       </section>
     </main>
 
