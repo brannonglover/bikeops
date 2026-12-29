@@ -29,6 +29,7 @@
   --ice: #dfeafc;
   --sand: #efe5d6;
   --yellow: #ffd60a;
+  --sky: #8dbcff;
   --display: "Sofia Sans Condensed", "Arial Narrow", Impact, sans-serif;
   --shadow-sm: 0 12px 32px rgba(16, 32, 51, 0.08);
   --shadow-lg: 0 28px 80px rgba(16, 32, 51, 0.16);
@@ -66,7 +67,7 @@ a {
   justify-content: space-between;
   gap: 24px;
   padding: 16px max(24px, calc((100% - 1240px) / 2));
-  background: var(--ice);
+  background: var(--ink);
 }
 
 .brand {
@@ -76,7 +77,7 @@ a {
 
 .brand img {
   display: block;
-  width: clamp(116px, 11vw, 140px);
+  width: clamp(170px, 16vw, 208px);
   height: auto;
 }
 
@@ -84,13 +85,19 @@ nav {
   display: flex;
   align-items: center;
   gap: clamp(12px, 2vw, 28px);
-  color: var(--ink);
+  color: #ffffff;
   font-size: 1rem;
   font-weight: 700;
 }
 
-nav a:hover {
-  color: var(--brand);
+nav a:not(.button):hover,
+.site-header nav a[aria-current="page"] {
+  color: var(--sky);
+}
+
+.site-header a:not(.button):focus-visible {
+  outline: 3px solid var(--sky);
+  outline-offset: 4px;
 }
 
 .button {
@@ -128,8 +135,17 @@ nav a:hover {
 }
 
 .button-small {
-  min-height: 38px;
-  padding: 0 14px;
+  min-height: 42px;
+  padding: 0 18px;
+}
+
+.site-header .button {
+  background: #ffffff;
+  color: var(--ink);
+}
+
+.site-header .button:hover {
+  background: var(--sky);
 }
 
 .hero {
@@ -554,10 +570,6 @@ body.gallery-open {
 
 .gallery-dot[aria-current="true"] {
   background: var(--brand);
-}
-
-nav a[aria-current="page"] {
-  color: var(--ink);
 }
 
 .preview-shell {
@@ -1758,25 +1770,33 @@ footer nav a:hover {
 
 @media (max-width: 820px) {
   .site-header {
-    position: static;
-    align-items: center;
+    position: relative;
+    align-items: flex-start;
     flex-direction: column;
-    gap: 12px;
-    padding: 14px 16px;
-    text-align: center;
+    gap: 6px;
+    padding: 14px 16px 6px;
   }
 
   .brand img {
-    width: clamp(118px, 36vw, 148px);
+    width: 158px;
   }
 
-  nav {
+  /* Logo and Start free share the top row; the links sit beneath. */
+  .site-header nav {
     width: 100%;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 8px 14px;
-    font-size: 0.84rem;
-    line-height: 1.2;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 0.94rem;
+  }
+
+  .site-header nav a:not(.button) {
+    padding: 11px 0;
+  }
+
+  .site-header .button {
+    position: absolute;
+    top: 14px;
+    right: 16px;
   }
 
   footer {
@@ -1792,11 +1812,6 @@ footer nav a:hover {
 
   footer .footer-col {
     gap: 10px;
-  }
-
-  .button-small {
-    min-height: 34px;
-    padding: 0 12px;
   }
 
   .hero {
