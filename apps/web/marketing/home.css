@@ -1,0 +1,832 @@
+/* Homepage, plus the cards and bands the tour page reuses. Type, colour,
+   buttons, header and footer live in styles.css, as do the animated job board
+   (.hd) and estimate card (.est-). */
+
+.home {
+  --gap: 20px;
+}
+
+.wrap {
+  width: min(1240px, calc(100% - 48px));
+  margin: 0 auto;
+}
+
+.home h2 {
+  margin: 0;
+  font-size: clamp(2.5rem, 5.2vw, 4.4rem);
+  line-height: 0.94;
+  text-wrap: balance;
+}
+
+.home h3 {
+  margin: 0 0 10px;
+  font-family: var(--display);
+  font-size: clamp(1.7rem, 2.5vw, 2.2rem);
+  font-weight: 800;
+  line-height: 0.98;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
+.home p {
+  line-height: 1.55;
+}
+
+/* The cut corner used on every card, photo and button. */
+.cut {
+  --cut: clamp(28px, 4vw, 52px);
+  clip-path: polygon(var(--cut) 0, 100% 0, 100% 100%, 0 100%, 0 var(--cut));
+}
+
+.cut-right {
+  --cut: clamp(28px, 4vw, 52px);
+  clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%);
+}
+
+.card {
+  position: relative;
+  min-width: 0;
+  padding: clamp(24px, 2.6vw, 36px);
+}
+
+.card > p:last-child {
+  margin-bottom: 0;
+}
+
+.ice { background: var(--ice); }
+.sand { background: var(--sand); }
+.yellow { background: var(--yellow); }
+.royal { background: var(--brand); color: #fff; }
+
+.royal,
+.live,
+.finish {
+  -webkit-font-smoothing: antialiased;
+}
+
+.photo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.band {
+  padding: clamp(64px, 8vw, 112px) 0;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  border: 1.5px solid currentColor;
+  border-radius: 999px;
+  padding: 0 14px;
+  font-size: 0.94rem;
+  font-weight: 600;
+}
+
+.ticks {
+  display: grid;
+  gap: 10px;
+  margin: 20px 0 0;
+  padding: 0;
+  line-height: 1.45;
+  list-style: none;
+}
+
+.ticks li {
+  position: relative;
+  padding-left: 28px;
+}
+
+.ticks li::before {
+  position: absolute;
+  top: 0.34em;
+  left: 2px;
+  width: 13px;
+  height: 7px;
+  border-bottom: 2.5px solid var(--brand);
+  border-left: 2.5px solid var(--brand);
+  content: "";
+  transform: rotate(-45deg);
+}
+
+.royal .ticks li::before { border-color: var(--yellow); }
+.yellow .ticks li::before { border-color: var(--ink); }
+
+/* ---------- Hero ---------- */
+.ride-hero {
+  position: relative;
+  overflow: hidden;
+  background: var(--ice);
+}
+
+.ride-tracks {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: #cfe0fa;
+  stroke-width: 26;
+}
+
+.ride-hero-grid {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(170px, 0.42fr);
+  gap: 0 clamp(16px, 2vw, 28px);
+  min-height: min(740px, calc(100vh - 84px));
+}
+
+.ride-hero-copy {
+  position: relative;
+  z-index: 2;
+  align-self: center;
+  padding: 36px 0 56px;
+}
+
+.ride-hero h1 {
+  margin: 0 0 22px;
+  font-size: clamp(3.6rem, 7.1vw, 6.5rem);
+  line-height: 0.86;
+  white-space: nowrap;
+}
+
+.ride-hero h1 span {
+  display: block;
+}
+
+.ride-hero-copy > p {
+  max-width: 27rem;
+  margin: 0 0 26px;
+  font-size: 1.12rem;
+}
+
+.ride-hero .hero-actions {
+  justify-content: flex-start;
+  margin: 0;
+}
+
+.ride-hero .button-secondary {
+  background: #fff;
+}
+
+.ride-hero .button-secondary:hover {
+  background: var(--ink);
+}
+
+.ride-hero-riders {
+  align-self: end;
+  justify-self: start;
+  z-index: 1;
+  width: 106%;
+  max-width: none;
+  height: auto;
+  margin: 40px 0 -14px -5%;
+}
+
+.ride-hero-side {
+  display: grid;
+  align-self: center;
+  gap: 26px;
+  padding: 36px 0;
+}
+
+.ride-hero-side figure {
+  margin: 0;
+}
+
+.ride-hero-side figure img {
+  aspect-ratio: 4 / 5;
+  height: auto;
+  object-position: 45% 45%;
+}
+
+.ride-hero-side figcaption {
+  border-bottom: 1.5px solid var(--ink);
+  padding: 10px 0;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.price {
+  --cut: 26px;
+  padding: 22px 18px 18px;
+}
+
+.price b {
+  display: block;
+  font-family: var(--display);
+  font-size: 2.7rem;
+  font-weight: 800;
+  line-height: 0.95;
+}
+
+.price span {
+  display: block;
+  margin-top: 4px;
+  line-height: 1.35;
+}
+
+/* ---------- One screen: heading, facts, four cards ---------- */
+.lead-row {
+  display: grid;
+  align-items: end;
+  grid-template-columns: minmax(180px, 300px) minmax(0, 760px);
+  justify-content: space-between;
+  gap: 28px 48px;
+}
+
+.lead-row img {
+  aspect-ratio: 2 / 1;
+  height: auto;
+  object-position: 20% 85%;
+}
+
+.lead-row h2 {
+  text-align: right;
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px 28px;
+  margin: 44px 0 28px;
+  border-bottom: 1.5px solid #c9d6ea;
+  padding: 0 0 14px;
+  font-weight: 700;
+  list-style: none;
+}
+
+.steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--gap);
+}
+
+.steps-stack {
+  display: grid;
+  gap: var(--gap);
+}
+
+.step-book {
+  display: flex;
+  min-height: 480px;
+  flex-direction: column;
+  padding-top: clamp(64px, 7vw, 92px);
+}
+
+.step-book h3,
+.step-update h3 {
+  font-size: clamp(2.2rem, 3.4vw, 3rem);
+}
+
+.booking {
+  display: grid;
+  gap: 8px;
+  margin-top: auto;
+}
+
+.booking span {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  background: #fff;
+  padding: 11px 14px;
+}
+
+.booking small {
+  color: var(--muted);
+  font-size: 0.94rem;
+}
+
+.booking b {
+  text-align: right;
+}
+
+.step-update {
+  overflow: hidden;
+  padding-bottom: 0;
+}
+
+.step-update img {
+  display: block;
+  width: 88%;
+  height: auto;
+  margin: 18px auto 0;
+}
+
+.step-update .bubble {
+  position: absolute;
+  right: 18px;
+  bottom: 20px;
+  left: 18px;
+  background: #fff;
+  padding: 12px 16px;
+  line-height: 1.4;
+}
+
+/* ---------- Live board band ---------- */
+.live {
+  overflow: hidden;
+  background: var(--brand);
+  color: #fff;
+}
+
+.live-head {
+  display: grid;
+  align-items: end;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 20px 56px;
+  margin-bottom: 44px;
+}
+
+.live-head p {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.live .hd {
+  font-size: clamp(12px, 1.12vw, 15px);
+}
+
+.live .hd-captions {
+  font-size: 1.12rem;
+}
+
+.live .hd-captions p { color: #fff; }
+.live .hd-progress i { background: rgba(255, 255, 255, 0.35); }
+.live .hd[data-step="0"] .hd-progress [data-for="0"],
+.live .hd[data-step="1"] .hd-progress [data-for="1"],
+.live .hd[data-step="2"] .hd-progress [data-for="2"],
+.live .hd[data-step="3"] .hd-progress [data-for="3"],
+.live .hd[data-step="4"] .hd-progress [data-for="4"] { background: var(--yellow); }
+
+/* ---------- Product cards ---------- */
+.product-head {
+  display: grid;
+  align-items: end;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 20px 56px;
+  margin-bottom: 40px;
+}
+
+.product-head p {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.product-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gap);
+}
+
+.product {
+  display: flex;
+  overflow: hidden;
+  flex-direction: column;
+  padding-bottom: 0;
+}
+
+/* Screenshots run off the card's edge so what's in them stays readable. */
+.product .shot {
+  overflow: hidden;
+  aspect-ratio: 16 / 10;
+  margin: 32px calc(-1 * clamp(24px, 2.6vw, 36px)) 0 0;
+  border-radius: 10px 0 0;
+}
+
+.product-grid > :not(.product-wide) .shot {
+  margin-top: auto;
+}
+
+.product > .ticks {
+  margin-bottom: 32px;
+}
+
+.product .shot img {
+  display: block;
+  width: 150%;
+  max-width: none;
+  height: auto;
+}
+
+.product-wide {
+  display: grid;
+  align-items: end;
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 0.72fr) minmax(0, 1.28fr);
+  gap: 48px;
+}
+
+.product-wide .product-copy {
+  align-self: center;
+  padding: 16px 0 44px;
+}
+
+.product-wide h3 {
+  font-size: clamp(2.2rem, 3.6vw, 3.1rem);
+}
+
+/* ---------- Estimates ---------- */
+.quote {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(36px, 6vw, 84px);
+}
+
+.quote-art {
+  position: relative;
+  padding: 0 0 56px;
+}
+
+.quote-photo {
+  width: 88%;
+  height: 560px;
+}
+
+.quote-art .est-figure {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: min(420px, 82%);
+}
+
+.quote-art figcaption {
+  margin: 0;
+  background: var(--yellow);
+  color: var(--ink);
+  padding: 9px 14px;
+}
+
+.quote-copy > p {
+  margin: 20px 0 0;
+  font-size: 1.1rem;
+}
+
+.quote-copy .flow-steps li::before {
+  border-radius: 0;
+  background: var(--yellow);
+  color: var(--ink);
+  font-family: var(--display);
+  font-size: 1.2rem;
+}
+
+.quote-copy .estimate-footnote {
+  border-top: 1.5px solid #c9d6ea;
+  padding-top: 16px;
+  font-size: 1rem;
+}
+
+/* ---------- Stock and tax ---------- */
+.stock {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.72fr) minmax(0, 1fr);
+  gap: var(--gap);
+}
+
+.stock-photo {
+  position: relative;
+  min-height: 420px;
+}
+
+.stock-photo img {
+  position: absolute;
+  inset: 0;
+  object-position: 60% 40%;
+}
+
+/* ---------- Yellow start banner ---------- */
+.start {
+  position: relative;
+  display: grid;
+  overflow: hidden;
+  align-items: end;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+}
+
+.start svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 3;
+}
+
+.start img {
+  position: relative;
+  width: min(420px, 92%);
+  height: auto;
+  margin: 28px auto -34px;
+}
+
+.start-copy {
+  position: relative;
+  align-self: center;
+  padding: 48px clamp(24px, 5vw, 72px) 48px 0;
+}
+
+.start-copy p {
+  margin: 16px 0 26px;
+  font-size: 1.12rem;
+}
+
+/* ---------- Everything included ---------- */
+.features {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.95fr) minmax(0, 1fr);
+  grid-template-rows: repeat(3, auto);
+  gap: var(--gap);
+}
+
+.features .photo-cell {
+  position: relative;
+  grid-row: 1 / 4;
+  grid-column: 2;
+}
+
+.features .photo-cell img {
+  position: absolute;
+  inset: 0;
+  object-position: 25% 50%;
+}
+
+.features h3 {
+  font-size: 1.75rem;
+}
+
+.home .section-link {
+  margin: 28px 0 0;
+  text-align: right;
+}
+
+.home .section-link a {
+  border-bottom: 2px solid var(--brand);
+  padding-bottom: 3px;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+/* ---------- Why shops switch ---------- */
+.why {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: clamp(36px, 6vw, 84px);
+}
+
+.why-photo {
+  height: 460px;
+}
+
+.why-rows {
+  margin-top: 36px;
+}
+
+.why-rows article {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: 8px 32px;
+  border-top: 1.5px solid #c9d6ea;
+  padding: 24px 0;
+}
+
+.why-rows h3,
+.why-rows p {
+  margin: 0;
+}
+
+/* ---------- Questions ---------- */
+.faq {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 36px 48px;
+  margin-top: 44px;
+}
+
+.faq article {
+  border-top: 3px solid var(--brand);
+  padding-top: 18px;
+}
+
+.faq h3 {
+  font-size: 1.6rem;
+}
+
+.faq p {
+  margin: 0;
+}
+
+/* ---------- Closing band ---------- */
+.finish {
+  overflow: hidden;
+  background: var(--brand);
+  color: #fff;
+}
+
+.finish .wrap {
+  display: grid;
+  align-items: end;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  gap: 40px;
+}
+
+.finish-copy {
+  align-self: center;
+  padding: 72px 0;
+}
+
+.finish-copy p {
+  max-width: 34rem;
+  margin: 20px 0 28px;
+  font-size: 1.15rem;
+}
+
+.finish img {
+  display: block;
+  width: 100%;
+  max-width: 520px;
+  height: auto;
+  margin: 48px 0 -12px auto;
+}
+
+.finish .button,
+.start .button {
+  background: #fff;
+  color: var(--ink);
+}
+
+.finish .button:hover,
+.start .button:hover {
+  background: var(--ink);
+  color: #fff;
+}
+
+/* ---------- Narrower screens ---------- */
+@media (max-width: 1000px) {
+  .ride-hero-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    min-height: 0;
+  }
+
+  .ride-hero-copy {
+    grid-column: 1 / -1;
+    padding: 40px 0 0;
+  }
+
+  .ride-hero h1 {
+    font-size: clamp(3.4rem, 13vw, 6.6rem);
+  }
+
+  .ride-hero-copy > p {
+    max-width: 34rem;
+  }
+
+  .ride-hero-riders {
+    grid-column: 1 / -1;
+    width: min(620px, 100%);
+    margin: 28px 0 -10px;
+  }
+
+  .ride-hero-side {
+    display: none;
+  }
+
+  .steps,
+  .features,
+  .faq {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .step-update {
+    grid-column: 1 / -1;
+    min-height: 420px;
+  }
+
+  .step-update img {
+    width: min(420px, 88%);
+  }
+
+  .features {
+    grid-template-rows: none;
+  }
+
+  .features .photo-cell {
+    grid-row: auto;
+    grid-column: 1 / -1;
+    height: 420px;
+    order: -1;
+  }
+
+  .stock {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .stock-photo {
+    grid-column: 1 / -1;
+    min-height: 340px;
+    order: -1;
+  }
+
+  .quote,
+  .why,
+  .product-wide {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .product-wide {
+    gap: 0;
+  }
+
+  .product-wide .product-copy {
+    padding-bottom: 0;
+  }
+
+  .quote-art {
+    order: 2;
+  }
+
+  .why-photo {
+    height: 380px;
+  }
+}
+
+@media (max-width: 700px) {
+  .wrap {
+    width: calc(100% - 32px);
+  }
+
+  .lead-row,
+  .live-head,
+  .product-head,
+  .product-grid,
+  .steps,
+  .features,
+  .faq,
+  .stock,
+  .start,
+  .why-rows article,
+  .finish .wrap {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .lead-row h2 {
+    text-align: left;
+  }
+
+  .facts {
+    display: grid;
+    grid-template-columns: auto auto;
+    margin-top: 28px;
+  }
+
+  .step-book {
+    min-height: 420px;
+  }
+
+  .quote-photo {
+    width: 100%;
+    height: 300px;
+  }
+
+  .quote-art {
+    padding: 0;
+  }
+
+  .quote-art .est-figure {
+    position: relative;
+    width: auto;
+    margin: -90px 12px 0;
+  }
+
+  .start-copy {
+    padding: 40px 24px 0;
+  }
+
+  .start img {
+    width: min(320px, 86%);
+    order: 2;
+  }
+
+  .features .photo-cell {
+    height: 340px;
+  }
+
+  .finish-copy {
+    padding: 56px 0 0;
+  }
+
+  .finish img {
+    margin: 0 auto -10px;
+  }
+
+  .home .section-link {
+    text-align: left;
+  }
+}
