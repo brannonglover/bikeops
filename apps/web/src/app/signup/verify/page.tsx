@@ -1,7 +1,7 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
+import { BikeOpsLogo } from "@/components/BrandLogo";
 import { ArrowRight, CheckCircle2, Loader2, XCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { trackSignupCompleted, trackSignupFailed } from "@/lib/signup-tracking";
@@ -78,14 +78,7 @@ export default function SignupVerifyPage() {
     <main className="min-h-screen w-full bg-mesh px-4 py-10 text-slate-900">
       <div className="mx-auto flex min-h-[calc(100vh-5rem)] max-w-xl flex-col items-center justify-center">
         <Link href="/signup" className="mb-8 inline-flex w-full max-w-xs">
-          <Image
-            src="/bike-ops-logo.png"
-            alt="Bike Ops"
-            width={640}
-            height={320}
-            className="h-auto w-full"
-            priority
-          />
+          <BikeOpsLogo className="h-auto w-full" sizes="320px" />
         </Link>
 
         {state.status === "loading" && (

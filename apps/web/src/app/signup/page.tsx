@@ -1,7 +1,7 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
+import { BikeOpsLogo } from "@/components/BrandLogo";
 import { ArrowRight } from "lucide-react";
 import { FormEvent, useMemo, useRef, useState } from "react";
 import { TurnstileWidget } from "@/components/TurnstileWidget";
@@ -101,15 +101,8 @@ export default function SignupPage() {
     <main className="min-h-screen w-full bg-mesh px-4 py-8 text-slate-900 sm:py-10">
       <div className="mx-auto grid min-h-[calc(100vh-5rem)] w-full max-w-5xl items-center gap-8 lg:grid-cols-[0.95fr_1.05fr]">
         <section className="space-y-6">
-          <Link href="/login" className="inline-flex w-full max-w-md">
-            <Image
-              src="/bike-ops-logo.png"
-              alt="Bike Ops"
-              width={640}
-              height={320}
-              className="h-auto w-full"
-              priority
-            />
+          <Link href="/login" className="inline-flex w-full max-w-xs">
+            <BikeOpsLogo className="h-auto w-full" sizes="320px" />
           </Link>
           <div>
             <h1 className="text-4xl font-semibold tracking-normal text-slate-950 sm:text-5xl">
