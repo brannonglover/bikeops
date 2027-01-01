@@ -1,23 +1,27 @@
+import { createHash, timingSafeEqual } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getConfiguredSmsProvider, sendSmsTest } from "@/lib/sms";
 
 export const runtime = "nodejs";
 
+function secretMatches(provided: string | null): boolean {
+  const expected = process.env.SMS_TEST_SECRET?.trim();
+  if (!expected || !provided) return false;
+  const digest = (value: string) => createHash("sha256").update(value).digest();
+  return timingSafeEqual(digest(provided), digest(expected));
+}
+
 /**
- * Test Twilio SMS. GET /api/sms/test?to=%2B1XXXXXXXXXX
- * If SMS_TEST_SECRET is set, add &secret=... (avoid open sends in production).
+ * Test Twilio SMS. GET /api/sms/test?to=%2B1XXXXXXXXXX&secret=...
+ * This sends a real text to any number, so it stays off unless SMS_TEST_SECRET
+ * is set and matches. A missing setting must never open it.
  */
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const to = searchParams.get("to");
-  const secret = searchParams.get("secret");
-  const expected = process.env.SMS_TEST_SECRET?.trim();
 
-  if (expected && secret !== expected) {
-    return NextResponse.json(
-      { error: "Unauthorized — set ?secret= to match SMS_TEST_SECRET" },
-      { status: 401 }
-    );
+  if (!secretMatches(searchParams.get("secret"))) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   const provider = getConfiguredSmsProvider();
