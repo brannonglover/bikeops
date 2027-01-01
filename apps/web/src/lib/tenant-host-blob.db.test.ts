@@ -25,7 +25,7 @@ const CUSTOM_DOMAIN = "shop.acmebikes-test.com";
 
 type Prisma = typeof import("@/lib/db")["prisma"];
 let prisma: Prisma;
-let mw: typeof import("../../middleware");
+let mw: typeof import("../middleware");
 let blobAccess: typeof import("./blob-access");
 let attachments: typeof import("./chat-attachments");
 let R: {
@@ -88,7 +88,7 @@ describe("tenant hostnames and private files", { skip: !ENABLED && "set RUN_CATA
     // answering 503 before it gets to authorization.
     process.env.BLOB_READ_WRITE_TOKEN ||= "vercel_blob_rw_teststore_notarealsecret";
     ({ prisma } = await import("@/lib/db"));
-    mw = await import("../../middleware");
+    mw = await import("../middleware");
     blobAccess = await import("./blob-access");
     attachments = await import("./chat-attachments");
     R = {

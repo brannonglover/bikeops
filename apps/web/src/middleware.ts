@@ -88,12 +88,23 @@ export async function middleware(req: NextRequest) {
   return NextResponse.next();
 }
 
+/*
+ * This file must stay in src/, beside src/app: Next.js silently ignores a
+ * middleware.ts at the project root when the app lives in src/.
+ *
+ * Everything is staff-only unless excluded below. A new public page, API route
+ * or file in public/ needs an exclusion, or signed-out visitors get /login (or
+ * a 401); src/lib/middleware-matcher.test.ts lists them all and fails until
+ * a new one is classified. Excluded API routes authorize requests themselves.
+ */
 export const config = {
   matcher: [
     /*
-     * Protect staff routes. Public: login, signup, admin, platform APIs, pay, status, chat/c, open, api/auth, webhooks, jobs, chat, cron.
-     * api/blob authorizes every read itself, by the file's owning shop (blob-access.ts).
+     * Public, in order: Next internals and static files (public/); login, signup, admin (own login);
+     * customer pages (pay, status, preferences, chat/c, book, widget) and app links (open, staff/chat);
+     * then APIs. api/jobs/, api/chat, api/customer/ and api/blob check staff, customer session or job
+     * link themselves. api/settings/branding (exact) gives login and customer pages the shop's logo.
      */
-    "/((?!_next|favicon|bikeops-sw\\.js|login|signup|admin|api/platform|api/shops|api/releases|pay|status|chat/c|open|book|widget|api/auth|api/signup|api/billing/apple|api/webhooks|api/jobs/|api/chat|api/cron|api/booking|api/widget|api/og-preview|api/push-tokens|api/version|api/review-requests/.+/redirect|api/blob).*)",
+    "/((?!_next|favicon|bikeops-sw\\.js|poll-worker\\.js|reviews-widget\\.js|bike-ops-logo|bbm-logo|audio/|email/|\\.well-known/|login|signup|admin|api/platform|api/shops|api/releases|pay|status|preferences/|chat/c|open|staff/chat/|book|widget|api/auth|api/signup|api/billing/apple|api/webhooks|api/jobs/|api/chat|api/customer/|api/cron|api/booking|api/widget|api/og-preview|api/push-tokens|api/version|api/review-requests/.+/redirect|api/settings/branding$|api/blob).*)",
   ],
 };
