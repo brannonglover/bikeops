@@ -72,13 +72,13 @@ export function BrandLogo({ className, width, height, priority, defaultSrc = DEF
   );
 }
 
-/** Bike Ops logo in the marketing site's colours: navy and blue, or white and sky blue in dark mode. */
+/** Bike Ops logo in the marketing site's blues, or white and sky blue in dark mode. */
 export function BikeOpsLogo({ className, sizes }: { className: string; sizes: string }) {
   const shared = { width: 1582, height: 416, sizes, priority: true };
 
   return (
     <>
-      <Image {...shared} alt="Bike Ops" src="/bike-ops-logo-navy.png" className={`${className} dark:hidden`} />
+      <Image {...shared} alt="Bike Ops" src="/bike-ops-logo-blue.png" className={`${className} dark:hidden`} />
       <Image {...shared} alt="Bike Ops" src="/bike-ops-logo-light.png" className={`${className} hidden dark:block`} />
     </>
   );
@@ -98,7 +98,7 @@ export function SignInLogo() {
 
   return (
     <div className="mb-8 mt-2 flex justify-center">
-      <BikeOpsLogo className="h-auto w-60 max-w-full" sizes="240px" />
+      <BikeOpsLogo className="h-auto w-[200px] max-w-full sm:w-60" sizes="240px" />
     </div>
   );
 }

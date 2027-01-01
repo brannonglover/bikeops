@@ -68,7 +68,7 @@ export default function ResetPasswordPage() {
   };
 
   return (
-    <div className="fixed inset-0 flex flex-col items-center justify-center bg-mesh p-4">
+    <div className="fixed inset-0 flex flex-col items-center justify-center bg-brand-ice dark:bg-background p-4">
       <div className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-8 shadow-lg">
         <SignInLogo />
         <h1 className="mb-6 text-center text-xl font-semibold text-slate-900">Choose a new password</h1>
@@ -81,7 +81,7 @@ export default function ResetPasswordPage() {
             </p>
             <Link
               href="/login"
-              className="block w-full rounded-lg bg-slate-700 px-4 py-3 font-semibold text-white hover:bg-slate-800"
+              className="block w-full rounded-lg bg-brand px-4 py-3 font-semibold text-white transition-colors hover:bg-brand-dark"
             >
               Sign in
             </Link>
@@ -93,7 +93,7 @@ export default function ResetPasswordPage() {
             </p>
             <Link
               href="/login/forgot"
-              className="block w-full rounded-lg bg-slate-700 px-4 py-3 font-semibold text-white hover:bg-slate-800"
+              className="block w-full rounded-lg bg-brand px-4 py-3 font-semibold text-white transition-colors hover:bg-brand-dark"
             >
               Send a new link
             </Link>
@@ -113,7 +113,7 @@ export default function ResetPasswordPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900 placeholder-slate-400 focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900 placeholder-slate-400 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
                 placeholder="At least 8 characters"
               />
             </div>
@@ -128,7 +128,7 @@ export default function ResetPasswordPage() {
                 value={confirm}
                 onChange={(e) => setConfirm(e.target.value)}
                 required
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900 placeholder-slate-400 focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900 placeholder-slate-400 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
               />
             </div>
             {error && (
@@ -139,7 +139,7 @@ export default function ResetPasswordPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full rounded-lg bg-slate-700 px-4 py-3 font-semibold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+              className="w-full rounded-lg bg-brand px-4 py-3 font-semibold text-white transition-colors hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
             >
               {loading ? "Saving…" : "Set new password"}
             </button>

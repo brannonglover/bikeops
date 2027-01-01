@@ -10,7 +10,7 @@ type UnclaimedShopPageProps = {
 
 export function UnclaimedShopPage({ subdomain }: UnclaimedShopPageProps) {
   return (
-    <div className="fixed inset-0 flex flex-col items-center justify-center bg-mesh p-4">
+    <div className="fixed inset-0 flex flex-col items-center justify-center bg-brand-ice dark:bg-background p-4">
       <div className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-8 shadow-lg">
         <SignInLogo />
         <h1 className="mb-2 text-center text-xl font-semibold text-slate-900">This workspace isn&apos;t set up yet</h1>
@@ -22,14 +22,14 @@ export function UnclaimedShopPage({ subdomain }: UnclaimedShopPageProps) {
         </p>
         <Link
           href="/signup"
-          className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-slate-700 px-4 py-3 font-semibold text-white hover:bg-slate-800"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-brand px-4 py-3 font-semibold text-white transition-colors hover:bg-brand-dark"
         >
           Create a shop
           <ArrowRight className="h-4 w-4" aria-hidden />
         </Link>
         <p className="mt-5 text-center text-sm text-slate-600">
           Already have a shop?{" "}
-          <Link href={`https://app.${ROOT_DOMAIN}/login`} className="font-semibold text-slate-900 hover:underline">
+          <Link href={`https://app.${ROOT_DOMAIN}/login`} className="font-semibold text-brand hover:underline dark:text-brand-sky">
             Find your workspace
           </Link>
         </p>

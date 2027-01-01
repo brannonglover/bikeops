@@ -40,6 +40,13 @@ const config: Config = {
           800: "#3730a3",
           900: "#312e81",
         },
+        // Marketing site blues, used on the signed-out pages.
+        brand: {
+          DEFAULT: "#0b4fae",
+          dark: "#0a2a66",
+          sky: "#8dbcff",
+          ice: "#dfeafc",
+        },
         accent: {
           amber: "#f59e0b",
           orange: "#f97316",
