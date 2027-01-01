@@ -100,7 +100,7 @@ export default function SignupVerifyPage() {
             </p>
             <Link
               href={state.loginUrl}
-              className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-slate-800 px-4 py-3 font-semibold text-white transition-colors hover:bg-slate-900"
+              className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-slate-800 px-4 py-3 font-semibold text-white transition-colors hover:bg-slate-900 dark:bg-slate-700 dark:hover:bg-slate-600"
             >
               Open workspace
               <ArrowRight className="h-4 w-4" aria-hidden />
@@ -117,7 +117,7 @@ export default function SignupVerifyPage() {
             </p>
             <Link
               href="/signup"
-              className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-slate-800 px-4 py-3 font-semibold text-white transition-colors hover:bg-slate-900"
+              className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-slate-800 px-4 py-3 font-semibold text-white transition-colors hover:bg-slate-900 dark:bg-slate-700 dark:hover:bg-slate-600"
             >
               Back to signup
               <ArrowRight className="h-4 w-4" aria-hidden />
