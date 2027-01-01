@@ -24,7 +24,7 @@ const TWILIO_SETUP_STEPS = [
   {
     title: "Run a live test",
     description:
-      "Hit GET /api/sms/test?to=%2B15551234567 with your mobile in E.164 format, then reply from the phone and confirm the message appears in Chat.",
+      "Set SMS_TEST_SECRET, then hit GET /api/sms/test?to=%2B15551234567&secret=YOUR_SECRET with your mobile in E.164 format, then reply from the phone and confirm the message appears in Chat.",
   },
 ] as const;
 
