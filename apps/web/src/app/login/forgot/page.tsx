@@ -34,7 +34,7 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <div className="fixed inset-0 flex flex-col items-center justify-center bg-mesh p-4">
+    <div className="fixed inset-0 flex flex-col items-center justify-center bg-brand-ice dark:bg-background p-4">
       <div className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-8 shadow-lg">
         <SignInLogo />
         <h1 className="mb-2 text-center text-xl font-semibold text-slate-900">Forgot your password?</h1>
@@ -59,7 +59,7 @@ export default function ForgotPasswordPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900 placeholder-slate-400 focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900 placeholder-slate-400 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
                   placeholder="you@example.com"
                 />
               </div>
@@ -71,7 +71,7 @@ export default function ForgotPasswordPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full rounded-lg bg-slate-700 px-4 py-3 font-semibold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+                className="w-full rounded-lg bg-brand px-4 py-3 font-semibold text-white transition-colors hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {loading ? "Sending…" : "Send reset link"}
               </button>
@@ -79,7 +79,7 @@ export default function ForgotPasswordPage() {
           </>
         )}
         <p className="mt-5 text-center text-sm text-slate-600">
-          <Link href="/login" className="font-semibold text-slate-900 hover:underline">
+          <Link href="/login" className="font-semibold text-brand hover:underline dark:text-brand-sky">
             Back to sign in
           </Link>
         </p>

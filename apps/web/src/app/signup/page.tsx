@@ -98,10 +98,10 @@ export default function SignupPage() {
   };
 
   return (
-    <main className="min-h-screen w-full bg-mesh px-4 py-8 text-slate-900 sm:py-10">
+    <main className="min-h-screen w-full bg-brand-ice dark:bg-background px-4 py-8 text-slate-900 sm:py-10">
       <div className="mx-auto grid min-h-[calc(100vh-5rem)] w-full max-w-5xl grid-cols-1 items-center gap-8 lg:grid-cols-[0.95fr_1.05fr]">
         <section className="space-y-6">
-          <Link href="/login" className="inline-flex w-full max-w-xs">
+          <Link href="/login" className="inline-flex w-full max-w-[200px] sm:max-w-xs">
             <BikeOpsLogo className="h-auto w-full" sizes="320px" />
           </Link>
           <div>
@@ -136,7 +136,7 @@ export default function SignupPage() {
                 value={shopName}
                 onChange={(event) => handleShopNameChange(event.target.value)}
                 required
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900 placeholder-slate-400 focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900 placeholder-slate-400 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
                 placeholder="Example Bike Shop"
               />
             </div>
@@ -145,7 +145,7 @@ export default function SignupPage() {
               <label htmlFor="subdomain" className="mb-1 block text-sm font-medium text-slate-700">
                 Subdomain
               </label>
-              <div className="flex rounded-lg border border-slate-300 focus-within:border-slate-500 focus-within:ring-1 focus-within:ring-slate-500">
+              <div className="flex rounded-lg border border-slate-300 focus-within:border-brand focus-within:ring-1 focus-within:ring-brand">
                 <input
                   id="subdomain"
                   type="text"
@@ -174,7 +174,7 @@ export default function SignupPage() {
                 value={ownerName}
                 onChange={(event) => setOwnerName(event.target.value)}
                 required
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900 placeholder-slate-400 focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900 placeholder-slate-400 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
                 placeholder="Alex Morgan"
               />
             </div>
@@ -190,7 +190,7 @@ export default function SignupPage() {
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
                 required
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900 placeholder-slate-400 focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900 placeholder-slate-400 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
                 placeholder="you@example.com"
               />
             </div>
@@ -207,7 +207,7 @@ export default function SignupPage() {
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 required
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900 placeholder-slate-400 focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900 placeholder-slate-400 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
                 placeholder="At least 8 characters"
               />
             </div>
@@ -234,7 +234,7 @@ export default function SignupPage() {
             <button
               type="submit"
               disabled={loading || (Boolean(TURNSTILE_SITE_KEY) && !turnstileToken)}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-slate-800 px-4 py-3 font-semibold text-white transition-colors hover:bg-slate-900 dark:bg-slate-700 dark:hover:bg-slate-600 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-brand px-4 py-3 font-semibold text-white transition-colors hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
             >
               {loading ? "Creating your shop..." : "Create workspace"}
               {!loading && <ArrowRight className="h-4 w-4" aria-hidden />}

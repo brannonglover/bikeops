@@ -86,7 +86,7 @@ export default function LoginForm() {
 
   if (loginMode === "checking") {
     return (
-      <div className="fixed inset-0 flex items-center justify-center bg-mesh p-4 text-slate-600">
+      <div className="fixed inset-0 flex items-center justify-center bg-brand-ice dark:bg-background p-4 text-slate-600">
         Loading...
       </div>
     );
@@ -94,7 +94,7 @@ export default function LoginForm() {
 
   if (loginMode === "workspace") {
     return (
-      <div className="fixed inset-0 flex flex-col items-center justify-center bg-mesh p-4">
+      <div className="fixed inset-0 flex flex-col items-center justify-center bg-brand-ice dark:bg-background p-4">
         <div className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-8 shadow-lg">
           <SignInLogo />
           <h1 className="mb-2 text-center text-xl font-semibold text-slate-900">Find your workspace</h1>
@@ -106,7 +106,7 @@ export default function LoginForm() {
               <label htmlFor="workspace" className="mb-1 block text-sm font-medium text-slate-700">
                 Shop subdomain
               </label>
-              <div className="flex rounded-lg border border-slate-300 focus-within:border-slate-500 focus-within:ring-1 focus-within:ring-slate-500">
+              <div className="flex rounded-lg border border-slate-300 focus-within:border-brand focus-within:ring-1 focus-within:ring-brand">
                 <input
                   id="workspace"
                   type="text"
@@ -129,7 +129,7 @@ export default function LoginForm() {
             )}
             <button
               type="submit"
-              className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-slate-700 px-4 py-3 font-semibold text-white hover:bg-slate-800"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-brand px-4 py-3 font-semibold text-white transition-colors hover:bg-brand-dark"
             >
               Continue
               <ArrowRight className="h-4 w-4" aria-hidden />
@@ -137,7 +137,7 @@ export default function LoginForm() {
           </form>
           <p className="mt-5 text-center text-sm text-slate-600">
             New to Bike Ops?{" "}
-            <Link href="/signup" className="font-semibold text-slate-900 hover:underline">
+            <Link href="/signup" className="font-semibold text-brand hover:underline dark:text-brand-sky">
               Create a shop
             </Link>
           </p>
@@ -147,7 +147,7 @@ export default function LoginForm() {
   }
 
   return (
-    <div className="fixed inset-0 flex flex-col items-center justify-center bg-mesh p-4">
+    <div className="fixed inset-0 flex flex-col items-center justify-center bg-brand-ice dark:bg-background p-4">
       <div className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-8 shadow-lg">
         <SignInLogo />
         <h1 className="mb-6 text-center text-xl font-semibold text-slate-900">Sign in</h1>
@@ -163,7 +163,7 @@ export default function LoginForm() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900 placeholder-slate-400 focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900 placeholder-slate-400 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
               placeholder="you@example.com"
             />
           </div>
@@ -172,7 +172,7 @@ export default function LoginForm() {
               <label htmlFor="password" className="block text-sm font-medium text-slate-700">
                 Password
               </label>
-              <Link href="/login/forgot" className="text-sm font-medium text-slate-600 hover:text-slate-900 hover:underline">
+              <Link href="/login/forgot" className="text-sm font-medium text-brand hover:underline dark:text-brand-sky">
                 Forgot password?
               </Link>
             </div>
@@ -183,7 +183,7 @@ export default function LoginForm() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900 placeholder-slate-400 focus:border-slate-500 focus:outline-none focus:ring-1 focus:ring-slate-500"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900 placeholder-slate-400 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
               placeholder="••••••••"
             />
           </div>
@@ -195,14 +195,14 @@ export default function LoginForm() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-lg bg-slate-700 px-4 py-3 font-semibold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+            className="w-full rounded-lg bg-brand px-4 py-3 font-semibold text-white transition-colors hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50"
           >
             {loading ? "Signing in…" : "Sign in"}
           </button>
         </form>
         <p className="mt-5 text-center text-sm text-slate-600">
           Need a workspace?{" "}
-          <Link href="/signup" className="font-semibold text-slate-900 hover:underline">
+          <Link href="/signup" className="font-semibold text-brand hover:underline dark:text-brand-sky">
             Create a shop
           </Link>
         </p>
