@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { BrandLogo } from "@/components/BrandLogo";
+import { SignInLogo } from "@/components/BrandLogo";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
@@ -36,9 +36,7 @@ export default function ForgotPasswordPage() {
   return (
     <div className="fixed inset-0 flex flex-col items-center justify-center bg-mesh p-4">
       <div className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-8 shadow-lg">
-        <div className="mb-5 flex h-40 items-center justify-center sm:h-48">
-          <BrandLogo width={800} height={400} className="h-40 w-auto max-w-full object-contain sm:h-48" priority />
-        </div>
+        <SignInLogo />
         <h1 className="mb-2 text-center text-xl font-semibold text-slate-900">Forgot your password?</h1>
         {sent ? (
           <p className="mb-2 text-center text-sm leading-6 text-slate-600" role="status">

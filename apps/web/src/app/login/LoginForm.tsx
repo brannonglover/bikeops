@@ -5,7 +5,7 @@ import { signIn } from "next-auth/react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { BrandLogo } from "@/components/BrandLogo";
+import { SignInLogo } from "@/components/BrandLogo";
 
 const ROOT_DOMAIN = process.env.NEXT_PUBLIC_ROOT_DOMAIN ?? "bikeops.co";
 
@@ -17,14 +17,6 @@ function normalizeSubdomain(value: string): string {
     .replace(/^-+|-+$/g, "")
     .replace(/-{2,}/g, "-")
     .slice(0, 30);
-}
-
-function LoginLogo() {
-  return (
-    <div className="mb-5 flex h-40 items-center justify-center sm:h-48">
-      <BrandLogo width={800} height={400} className="h-40 w-auto max-w-full object-contain sm:h-48" priority />
-    </div>
-  );
 }
 
 export default function LoginForm() {
@@ -104,7 +96,7 @@ export default function LoginForm() {
     return (
       <div className="fixed inset-0 flex flex-col items-center justify-center bg-mesh p-4">
         <div className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-8 shadow-lg">
-          <LoginLogo />
+          <SignInLogo />
           <h1 className="mb-2 text-center text-xl font-semibold text-slate-900">Find your workspace</h1>
           <p className="mb-6 text-center text-sm leading-6 text-slate-600">
             Enter the shop subdomain you chose during signup.
@@ -157,7 +149,7 @@ export default function LoginForm() {
   return (
     <div className="fixed inset-0 flex flex-col items-center justify-center bg-mesh p-4">
       <div className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-8 shadow-lg">
-        <LoginLogo />
+        <SignInLogo />
         <h1 className="mb-6 text-center text-xl font-semibold text-slate-900">Sign in</h1>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>

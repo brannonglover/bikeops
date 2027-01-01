@@ -1,7 +1,7 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
+import { BikeOpsLogo } from "@/components/BrandLogo";
 import { ArrowRight } from "lucide-react";
 import { FormEvent, useMemo, useRef, useState } from "react";
 import { TurnstileWidget } from "@/components/TurnstileWidget";
@@ -99,20 +99,13 @@ export default function SignupPage() {
 
   return (
     <main className="min-h-screen w-full bg-mesh px-4 py-8 text-slate-900 sm:py-10">
-      <div className="mx-auto grid min-h-[calc(100vh-5rem)] w-full max-w-5xl items-center gap-8 lg:grid-cols-[0.95fr_1.05fr]">
+      <div className="mx-auto grid min-h-[calc(100vh-5rem)] w-full max-w-5xl grid-cols-1 items-center gap-8 lg:grid-cols-[0.95fr_1.05fr]">
         <section className="space-y-6">
-          <Link href="/login" className="inline-flex w-full max-w-md">
-            <Image
-              src="/bike-ops-logo.png"
-              alt="Bike Ops"
-              width={640}
-              height={320}
-              className="h-auto w-full"
-              priority
-            />
+          <Link href="/login" className="inline-flex w-full max-w-xs">
+            <BikeOpsLogo className="h-auto w-full" sizes="320px" />
           </Link>
           <div>
-            <h1 className="text-4xl font-semibold tracking-normal text-slate-950 sm:text-5xl">
+            <h1 className="text-4xl font-semibold tracking-normal text-slate-900 sm:text-5xl">
               Create a bike shop workspace
             </h1>
             <p className="mt-4 max-w-xl text-base leading-7 text-slate-600">
@@ -120,14 +113,14 @@ export default function SignupPage() {
               templates, and customer history.
             </p>
           </div>
-          <div className="rounded-lg border border-slate-200 bg-white/80 p-4 text-sm text-slate-700 shadow-sm">
-            <span className="font-semibold text-slate-950">Workspace preview:</span>{" "}
-            <span className="font-mono text-slate-800">{previewSubdomain}.{ROOT_DOMAIN}</span>
+          <div className="rounded-lg border border-slate-200 bg-white p-4 text-sm text-slate-700 shadow-sm">
+            <span className="font-semibold text-slate-900">Workspace preview:</span>{" "}
+            <span className="break-words font-mono text-slate-800">{previewSubdomain}.{ROOT_DOMAIN}</span>
           </div>
         </section>
 
         <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-lg sm:p-8">
-          <h2 className="text-xl font-semibold text-slate-950">Start your workspace</h2>
+          <h2 className="text-xl font-semibold text-slate-900">Start your workspace</h2>
           <form
             onSubmit={handleSubmit}
             onInput={() => reportOnce("started", trackSignupStarted)}
@@ -241,7 +234,7 @@ export default function SignupPage() {
             <button
               type="submit"
               disabled={loading || (Boolean(TURNSTILE_SITE_KEY) && !turnstileToken)}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-slate-800 px-4 py-3 font-semibold text-white transition-colors hover:bg-slate-900 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-slate-800 px-4 py-3 font-semibold text-white transition-colors hover:bg-slate-900 dark:bg-slate-700 dark:hover:bg-slate-600 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {loading ? "Creating your shop..." : "Create workspace"}
               {!loading && <ArrowRight className="h-4 w-4" aria-hidden />}
